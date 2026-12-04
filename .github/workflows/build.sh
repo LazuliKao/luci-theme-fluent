@@ -103,6 +103,7 @@ echo ">>> Running defconfig..."
 echo "CONFIG_PACKAGE_${PACKAGE}=m" >> .config
 if [ "${VARIANT}" = "full" ]; then
   echo "CONFIG_PACKAGE_luci-mod-fluentdashboard=m" >> .config
+  echo "CONFIG_PACKAGE_luci-i18n-fluent-zh-cn=m" >> .config
   echo "CONFIG_PACKAGE_luci-i18n-fluentdashboard-zh-cn=m" >> .config
 fi
 make defconfig
@@ -137,6 +138,10 @@ if [ "${VARIANT}" = "full" ]; then
   fi
   if ! find "${OUTPUT_DIR}" -maxdepth 1 -name "luci-i18n-fluentdashboard-zh-cn*.${PKG_EXT}" -print -quit | grep -q .; then
     echo "ERROR: luci-i18n-fluentdashboard-zh-cn .${PKG_EXT} was not produced" >&2
+    exit 1
+  fi
+  if ! find "${OUTPUT_DIR}" -maxdepth 1 -name "luci-i18n-fluent-zh-cn*.${PKG_EXT}" -print -quit | grep -q .; then
+    echo "ERROR: luci-i18n-fluent-zh-cn .${PKG_EXT} was not produced" >&2
     exit 1
   fi
 fi

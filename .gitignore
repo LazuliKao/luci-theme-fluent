@@ -143,4 +143,13 @@ vite.config.ts.timestamp-*
 .vite/
 src/scss/_fluent-icons.scss
 /.omo
-package/luci-theme-fluent-lite/htdocs/luci-static/fluent/css/fluent.css.gz
+# Generated frontend assets and generated ucode defaults
+/package/luci-theme-fluent/htdocs/luci-static/fluent/css/fluent.css
+/package/luci-theme-fluent/htdocs/luci-static/resources/menu-fluent.js
+/package/luci-theme-fluent/htdocs/luci-static/resources/view/fluent-config.js
+/package/luci-theme-fluent/ucode/template/themes/fluent/defaults.ut
+/package/luci-theme-fluent-lite/htdocs/luci-static/fluent/css/fluent.css.gz
+/package/luci-theme-fluent-lite/htdocs/luci-static/resources/menu-fluent.js
+/package/luci-theme-fluent-lite/htdocs/luci-static/resources/view/fluent-config.js
+/package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.js
+/package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.css

@@ -21,6 +21,7 @@ define Build/Prepare/$(PKG_NAME)
 	$(CP) $(FLUENT_FULL_SOURCE_DIR)/root/* $(PKG_BUILD_DIR)/root/
 	$(CP) $(FLUENT_LITE_SOURCE_DIR)/htdocs/* $(PKG_BUILD_DIR)/htdocs/
 	$(CP) $(FLUENT_LITE_SOURCE_DIR)/root/* $(PKG_BUILD_DIR)/root/
+	$(RM) $(PKG_BUILD_DIR)/htdocs/luci-static/fluent/css/fluent.css
 endef
 
 define Package/$(PKG_NAME)/conffiles
