@@ -168,13 +168,13 @@ jobs:
           node src/script/validate-sdk-artifacts.mjs artifacts "$VERSION" "$SOURCE_COMMIT"
           bash .github/workflows/publish-package.sh dist/package "$VERSION"
 
-  dev-nightly:
-    name: Dev Nightly Release
+  nightly:
+    name: Nightly Release
     if: github.ref == 'refs/heads/dev' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [prepare, lint, openwrt-sdk]
     runs-on: ubuntu-latest
     concurrency:
-      group: fluent-dev-nightly-release
+      group: fluent-nightly-release
       cancel-in-progress: false
     permissions:
       contents: write
@@ -199,7 +199,7 @@ jobs:
       - name: Generate Release Notes
         run: |
           python src/script/generate_release_notes.py \
-            --tag "dev-nightly" \
+            --tag "nightly" \
             --repo "${{ github.repository }}" \
             --version "${{ needs.prepare.outputs.version }}" \
             --commit "${{ needs.prepare.outputs.commit }}" \
@@ -214,7 +214,7 @@ jobs:
           CURRENT=$(git ls-remote --exit-code origin refs/heads/dev | cut -f1)
           if [ "$CURRENT" = "$SOURCE_COMMIT" ]; then
             echo 'publish=true' >> "$GITHUB_OUTPUT"
-            if git ls-remote --exit-code --refs origin refs/tags/dev-nightly > /dev/null; then
+            if git ls-remote --exit-code --refs origin refs/tags/nightly > /dev/null; then
               echo 'tag_exists=true' >> "$GITHUB_OUTPUT"
             else
               status=$?
@@ -223,20 +223,20 @@ jobs:
           else
             echo 'Source is no longer current dev; skipping release.'
           fi
-      - name: Delete existing dev nightly tag
+      - name: Delete existing nightly tag
         if: steps.current.outputs.publish == 'true' && steps.current.outputs.tag_exists == 'true'
         uses: dev-drprasad/delete-tag-and-release@v1.1
         with:
           delete_release: true
-          tag_name: dev-nightly
+          tag_name: nightly
           github_token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Create Dev Nightly Release
+      - name: Create Nightly Release
         if: steps.current.outputs.publish == 'true'
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: dev-nightly
+          tag_name: nightly
           target_commitish: ${{ needs.prepare.outputs.commit }}
-          name: "Dev Nightly Build"
+          name: "Nightly Build"
           overwrite_files: true
           body_path: release_notes.md
           files: |

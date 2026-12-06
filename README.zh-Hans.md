@@ -63,13 +63,7 @@
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh
 ```
 
-安装 `dev` 分支的预览版：
-
-```bash
-wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s dev-nightly
-```
-
-旧的 `nightly` 版本仍可使用，但不再从 `main` 自动更新：
+安装基于 `dev` 分支构建的 `nightly` 预览版：
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s nightly
@@ -81,8 +75,7 @@ wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/ins
 
 1. 打开发布页面,下载与你的系统匹配的软件包:
    - 正式版:<https://github.com/LazuliKao/luci-theme-fluent/releases>
-   - 开发预览版:<https://github.com/LazuliKao/luci-theme-fluent/releases/tag/dev-nightly>
-   - 旧每日构建版:<https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
+   - Nightly 预览版:<https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
 2. 将下载的文件上传到路由器,例如 `/tmp/` 目录。
 3. 使用对应的包管理器进行安装:
 
@@ -143,7 +136,7 @@ make menuconfig
 - [`dev`](https://github.com/LazuliKao/luci-theme-fluent/tree/dev)：开发源码和 OpenWrt 软件包模板；直接使用模板前需要先构建资源。
 - [`package`](https://github.com/LazuliKao/luci-theme-fluent/tree/package)：三个同级的完整 OpenWrt 软件包源码，包含已构建资源和翻译。
 
-CI 在测试及四组 SDK 构建全部通过后，从 `dev` 更新 `package` 分支。该分支是单提交快照，更新时会替换历史；`manifest.json` 记录源码提交和版本。编译好的软件包在正式版和 `dev-nightly` [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases) 中提供；从 `dev` 标签构建的正式版还包含完整软件包源码归档。旧的 `nightly` 版本仍单独保留。
+CI 在测试及四组 SDK 构建全部通过后，从 `dev` 更新 `package` 分支。该分支是单提交快照，更新时会替换历史；`manifest.json` 记录源码提交和版本。`nightly` 预发布版在通过相同检查后，提供基于当前 `dev` 提交编译的软件包。从 `dev` 标签构建的 [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases) 正式版还包含完整软件包源码归档。
 
 自动化克隆和 feed 请显式指定分支。如果仓库默认分支改为 `dev`，未指定分支的地址将获取其源码模板，而不是现有的 `main` 软件包结构。
 
