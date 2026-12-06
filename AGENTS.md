@@ -3,14 +3,18 @@
 **FluentUI 2 theme for OpenWrt LuCI** — standalone repo (not monorepo). Built with SCSS, ucode templates, CSS custom properties for light/dark/auto theming.
 
 - **Repo**: `LazuliKao/luci-theme-fluent` (separate, not `luci-theme-argon`)
-- **Branch**: `openwrt-24.10`, `main`
+- **Branches**: `main` retains the existing package layout; `dev` holds sources and package templates; `package` is a generated single-commit snapshot published from successful dev CI runs.
 - **Targets**: OpenWrt 24.10.7 (opkg/ipk), OpenWrt 25.12.4 (apk)
+- **Releases**: Compiled packages are published in GitHub Releases; `dev-nightly` is separate from the existing `nightly` release.
 
 ## Quick Start
 
 ```bash
 pnpm install          # install deps from root + src/ (pnpm workspace)
 pnpm run build        # compile SCSS + LuCI JS/TSX (runs "cd src && pnpm run build")
+pnpm run build:lite   # compile the lite theme
+pnpm run package:generate # generate complete package sources in dist/package/
+pnpm run test         # package generation and focused frontend tests
 pnpm run watch        # auto-rebuild both
 pnpm run lint         # Biome lint on package/luci-theme-fluent/htdocs/ + src/web/resources/
 pnpm run typecheck    # "cd src && tsc -p tsconfig.json --noEmit"
@@ -38,12 +42,12 @@ luci-theme-fluent/
 ├── package/
 │   └── luci-theme-fluent/
 │       ├── htdocs/luci-static/
-│       │   ├── fluent/css/fluent.css       # Compiled CSS (NOT committed? check .gitignore)
+│       │   ├── fluent/css/fluent.css       # Generated CSS (ignored)
 │       │   ├── fluent/background/          # User-uploaded backgrounds
 │       │   ├── fluent/fonts/               # Empty directory
 │       │   ├── fluent/icon/                # favicon.ico, icon-192.png, favicon-32.png, manifest.json
 │       │   ├── fluent/img/fluent.svg       # Theme logo
-│       │   └── resources/                  # Compiled JS: menu-fluent.js, view/fluent-config.js
+│       │   └── resources/                  # Generated JS: menu-fluent.js, view/fluent-config.js
 │       ├── ucode/template/themes/fluent/   # 6 ucode templates (header.ut, footer.ut, header_login.ut, footer_login.ut, out_header_login.ut, sysauth.ut)
 │       ├── root/
 │       │   ├── etc/config/fluent           # Default UCI config (40+ options)
@@ -87,14 +91,16 @@ luci-theme-fluent/
 │   │           ├── shared.ts             # Color picker widget, transparency steps
 │   │           └── tabs/                 # {general, colors, animation, login}.ts — each registers section.taboption()
 │   ├── script/
+│   │   ├── generate-package.mjs   # Complete three-package snapshot, generated versions and manifest
+│   │   ├── validate-sdk-artifacts.mjs # Validate the complete SDK matrix before publication
 │   │   ├── extract-ucode.ts       # Bridge: scans package-local .ut files for `_('...')`, filters LuCI core strings, generates extra-strings.js
 │   │   ├── generate-icons.ts      # Generates favicon-32.png + icon-192.png from package-local fluent.svg
 │   │   ├── fluent-icons.json      # Iconify mapping: SCSS var name → @iconify-json/fluent icon name
 │   │   └── translate.md           # AI translation prompt for luci-types i18n --translate (zh_Hans)
 │   └── rsbuild.config.ts, package.json, tsconfig.json
 ├── .github/workflows/
-│   ├── ci.yml                      # Push/PR: SCSS build → lint → 2 SDK matrix builds → nightly release
-│   ├── release.yml                 # Tag push: build for 24.10.7 + 25.12.4 → GitHub release
+│   ├── ci.yml                      # Dev: build package snapshot, test, SDK matrix, publish package branch and dev-nightly
+│   ├── release.yml                 # Tag: build source snapshot and SDK packages → GitHub release
 │   └── build.sh                    # SDK download + compile script (shared by both workflows)
 └── package.json                    # Workspace build tooling
 ```
@@ -153,12 +159,14 @@ pnpm run i18n:build         # All three steps
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `ci.yml` | Push/PR to `main`/`openwrt-24.10` | SCSS build → lint → SDK build (24.10.7 ipk + 25.12.4 apk) → nightly release |
-| `release.yml` | Tag push `v*` | CSS build → SDK builds → GitHub release |
+| `ci.yml` | Push/PR to `dev` | Generate complete source package → tests + full/lite SDK matrix for both OpenWrt versions; current `dev` publishes the `package` branch and dev-nightly |
+| `release.yml` | Tag push `v*` | Generate tagged source package → full/lite SDK matrix → GitHub release with source archive and binaries |
 
-**Nightly**: Creates pre-release tag named `nightly` with both ipk and apk packages.
+**Dev nightly**: Creates pre-release tag named `dev-nightly` with both ipk and apk packages, separate from the existing `nightly` release.
 
-**SDK build** (`.github/workflows/build.sh`): Auto-discovers SDK tarball from `downloads.openwrt.org`, uses `sed` to replace git.openwrt.org with GitHub mirrors for faster feeds, only builds `package/luci-theme-fluent/compile`, collects `luci-theme-fluent*` + `luci-i18n-fluent*` packages.
+**SDK build** (`.github/workflows/build.sh`): Auto-discovers SDK tarball from `downloads.openwrt.org`, uses GitHub feed mirrors, builds the full theme and dashboard or the lite theme, and collects their selected translations. All SDK jobs consume the same generated package snapshot; lite requires its full-theme sibling at build time.
+
+**Generated package branch**: `.github/workflows/publish-package.sh` checks source provenance and current `dev`, then pushes the orphan snapshot with force-with-lease. Binary packages are published in `dev-nightly` and tagged GitHub Releases. Release tags do not modify the source branch.
 
 ## Web Resources Architecture
 
