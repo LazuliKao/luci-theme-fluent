@@ -64,6 +64,12 @@ Install the nightly build instead:
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s nightly
 ```
 
+To install the `dev` branch preview, use the separate `dev-nightly` release:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s dev-nightly
+```
+
 After installation, navigate to `System -> Fluent Theme` in the LuCI web interface.
 
 ### Manual Installation
@@ -71,6 +77,7 @@ After installation, navigate to `System -> Fluent Theme` in the LuCI web interfa
 1. Open the release page and download the package file matching your system:
    - Stable releases: <https://github.com/LazuliKao/luci-theme-fluent/releases>
    - Nightly release: <https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
+   - Dev preview: <https://github.com/LazuliKao/luci-theme-fluent/releases/tag/dev-nightly>
 2. Upload the downloaded file to your router, for example into `/tmp/`.
 3. Install it with the matching package manager:
 
@@ -86,13 +93,15 @@ apk add --allow-untrusted /tmp/luci-theme-fluent-*.apk
 
 You can add this package to your OpenWrt build system in one of two ways:
 
-#### Option 1: Clone the repository and copy the package directory
+#### Option 1: Copy the generated package sources
 
 ```bash
 cd openwrt
-git clone --depth=1 https://github.com/LazuliKao/luci-theme-fluent.git /tmp/luci-theme-fluent
-# OpenWrt expects the package directory directly under `package/`.
-cp -a /tmp/luci-theme-fluent/package/luci-theme-fluent package/
+git clone --depth=1 --branch package https://github.com/LazuliKao/luci-theme-fluent.git /tmp/luci-theme-fluent
+# Keep both theme directories together: lite uses shared full-theme resources.
+cp -a /tmp/luci-theme-fluent/luci-theme-fluent package/
+cp -a /tmp/luci-theme-fluent/luci-theme-fluent-lite package/
+cp -a /tmp/luci-theme-fluent/luci-mod-fluentdashboard package/
 ```
 
 #### Option 2: Add to feeds
@@ -100,12 +109,20 @@ cp -a /tmp/luci-theme-fluent/package/luci-theme-fluent package/
 Add the following line to your `feeds.conf.default`:
 
 ```text
-src-git fluent https://github.com/LazuliKao/luci-theme-fluent.git
+src-git fluent https://github.com/LazuliKao/luci-theme-fluent.git;package
 ```
 
 Then update and install the feed:
 
 ```bash
+./scripts/feeds update fluent
+./scripts/feeds install -a -p fluent
+```
+
+The generated `package` branch replaces its history. To refresh an existing checkout after it changes, remove only the fluent feed checkout first, then update and install it again:
+
+```bash
+rm -rf feeds/fluent
 ./scripts/feeds update fluent
 ./scripts/feeds install -a -p fluent
 ```
@@ -116,7 +133,17 @@ After adding the package, configure and select it in `menuconfig`:
 make menuconfig
 ```
 
-Choose `LuCI -> Themes -> luci-theme-fluent`, then build your firmware or package as usual.
+Choose either `LuCI -> Themes -> luci-theme-fluent` or `luci-theme-fluent-lite`, then build your firmware or package as usual. The optional dashboard can be selected separately.
+
+### Package branch and releases
+
+- [`main`](https://github.com/LazuliKao/luci-theme-fluent/tree/main) keeps the existing package layout and build workflow for compatibility.
+- [`dev`](https://github.com/LazuliKao/luci-theme-fluent/tree/dev) contains development sources and OpenWrt package templates. Build the assets before using these templates directly.
+- [`package`](https://github.com/LazuliKao/luci-theme-fluent/tree/package) contains the three complete OpenWrt source packages as sibling directories, including built assets and translations.
+
+CI updates the `package` branch from the current `dev` commit after tests and all four SDK builds pass. It is a single-commit snapshot whose history is replaced on updates; `manifest.json` records the source commit and version. Compiled packages are available in stable, `nightly` and `dev-nightly` [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases); tagged releases built from `dev` also include a complete source-package archive. The `dev-nightly` preview does not replace the existing `nightly` release.
+
+Use an explicit branch in automated clones and feeds. If the repository's default branch is changed to `dev`, URLs without a branch will use its source templates rather than the existing `main` package layout.
 
 ### Fluent Dashboard
 
@@ -160,6 +187,11 @@ Run these commands from the repository root:
 ```bash
 # Build the CSS and LuCI JavaScript/TSX assets.
 pnpm run build
+# Build the lite theme and generate all three complete package sources.
+pnpm run build:lite
+pnpm run package:generate
+# Run tests, including package generation checks.
+pnpm run test
 # Watch source files and rebuild assets on changes.
 pnpm run watch
 # Run Biome lint on the package web assets and LuCI resources.
@@ -177,7 +209,9 @@ pnpm run i18n:dashboard
 - CSS: `package/luci-theme-fluent/htdocs/luci-static/fluent/css/fluent.css`
 - JS: `package/luci-theme-fluent/htdocs/luci-static/resources/`
 - Dashboard: `package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/`
-These CSS and JavaScript files are generated by the build and should not be edited manually.
+- Complete source packages: `dist/package/`
+
+The assets and `ucode/template/themes/fluent/defaults.ut` are generated and not tracked. The generator uses the commit timestamp and the `PKG_VERSION` base in the full-theme Makefile for a snapshot version; pass a dotted numeric version such as `pnpm run package:generate 1.2.3` to override it. The manifest records `HEAD`, so commit local changes before generating a snapshot intended for publication. Update the three template `PKG_VERSION` bases when advancing the development version.
 
 ### Project structure
 

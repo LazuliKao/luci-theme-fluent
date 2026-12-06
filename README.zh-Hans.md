@@ -64,6 +64,12 @@ wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/ins
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s nightly
 ```
 
+安装 `dev` 分支的预览版时，使用独立的 `dev-nightly` 发布版本：
+
+```bash
+wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s dev-nightly
+```
+
 安装完成后,在 LuCI 界面中进入 `系统 -> Fluent 主题` 即可配置。
 
 ### 手动安装
@@ -71,6 +77,7 @@ wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/ins
 1. 打开发布页面,下载与你的系统匹配的软件包:
    - 正式版:<https://github.com/LazuliKao/luci-theme-fluent/releases>
    - 每日构建版:<https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
+   - 开发预览版:<https://github.com/LazuliKao/luci-theme-fluent/releases/tag/dev-nightly>
 2. 将下载的文件上传到路由器,例如 `/tmp/` 目录。
 3. 使用对应的包管理器进行安装:
 
@@ -86,13 +93,15 @@ apk add --allow-untrusted /tmp/luci-theme-fluent-*.apk
 
 你可以通过以下两种方式之一将本软件包添加到 OpenWrt 编译系统中：
 
-#### 方法一：克隆仓库并复制软件包目录
+#### 方法一：复制生成的软件包源码
 
 ```bash
 cd openwrt
-git clone --depth=1 https://github.com/LazuliKao/luci-theme-fluent.git /tmp/luci-theme-fluent
-# OpenWrt 要求软件包目录直接位于 `package/` 下。
-cp -a /tmp/luci-theme-fluent/package/luci-theme-fluent package/
+git clone --depth=1 --branch package https://github.com/LazuliKao/luci-theme-fluent.git /tmp/luci-theme-fluent
+# 两个主题目录须保持同级：Lite 构建时需要完整版的共享资源。
+cp -a /tmp/luci-theme-fluent/luci-theme-fluent package/
+cp -a /tmp/luci-theme-fluent/luci-theme-fluent-lite package/
+cp -a /tmp/luci-theme-fluent/luci-mod-fluentdashboard package/
 ```
 
 #### 方法二：添加到 feeds
@@ -100,12 +109,20 @@ cp -a /tmp/luci-theme-fluent/package/luci-theme-fluent package/
 在 `feeds.conf.default` 中添加以下行：
 
 ```text
-src-git fluent https://github.com/LazuliKao/luci-theme-fluent.git
+src-git fluent https://github.com/LazuliKao/luci-theme-fluent.git;package
 ```
 
 然后更新并安装 feed：
 
 ```bash
+./scripts/feeds update fluent
+./scripts/feeds install -a -p fluent
+```
+
+生成的 `package` 分支会替换历史。后续需要更新已有 feed 时，请先删除 fluent feed 的本地检出，再重新更新和安装：
+
+```bash
+rm -rf feeds/fluent
 ./scripts/feeds update fluent
 ./scripts/feeds install -a -p fluent
 ```
@@ -116,7 +133,17 @@ src-git fluent https://github.com/LazuliKao/luci-theme-fluent.git
 make menuconfig
 ```
 
-选择 `LuCI -> Themes -> luci-theme-fluent`，然后像往常一样构建固件或软件包即可。
+选择 `LuCI -> Themes -> luci-theme-fluent` 或 `luci-theme-fluent-lite`，然后像往常一样构建固件或软件包。可选状态概览可以单独选择。
+
+### 软件包分支与发布版本
+
+- [`main`](https://github.com/LazuliKao/luci-theme-fluent/tree/main)：保留现有软件包结构和构建流程，兼容已有用法。
+- [`dev`](https://github.com/LazuliKao/luci-theme-fluent/tree/dev)：开发源码和 OpenWrt 软件包模板；直接使用模板前需要先构建资源。
+- [`package`](https://github.com/LazuliKao/luci-theme-fluent/tree/package)：三个同级的完整 OpenWrt 软件包源码，包含已构建资源和翻译。
+
+CI 在测试及四组 SDK 构建全部通过后，从当前 `dev` 提交更新 `package` 分支。该分支是单提交快照，更新时会替换历史；`manifest.json` 记录源码提交和版本。编译好的软件包在正式版、`nightly` 和 `dev-nightly` [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases) 中提供；从 `dev` 标签构建的正式版还包含完整软件包源码归档。`dev-nightly` 预览版不会覆盖现有的 `nightly` 版本。
+
+自动化克隆和 feed 请显式指定分支。如果仓库默认分支改为 `dev`，未指定分支的地址将获取其源码模板，而不是现有的 `main` 软件包结构。
 
 ### Fluent 状态概览
 
@@ -160,6 +187,11 @@ pnpm install
 ```bash
 # 构建 CSS 和 LuCI JavaScript/TSX 资源。
 pnpm run build
+# 构建 Lite 主题并生成三个完整软件包源码。
+pnpm run build:lite
+pnpm run package:generate
+# 运行测试，包括软件包生成检查。
+pnpm run test
 # 监听源码变化并自动重新构建资源。
 pnpm run watch
 # 使用 Biome 检查软件包网页资源和 LuCI 资源。
@@ -177,7 +209,9 @@ pnpm run i18n:dashboard
 - CSS:`package/luci-theme-fluent/htdocs/luci-static/fluent/css/fluent.css`
 - JS:`package/luci-theme-fluent/htdocs/luci-static/resources/`
 - 状态概览：`package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/`
-这些 CSS 和 JavaScript 文件由构建生成，请勿直接编辑。
+- 完整软件包源码：`dist/package/`
+
+这些资源和 `ucode/template/themes/fluent/defaults.ut` 均由构建生成，不纳入版本控制。快照版本由完整版 Makefile 中的 `PKG_VERSION` 基础版本和提交时间生成；也可以用 `pnpm run package:generate 1.2.3` 指定数字版本。来源清单记录的是 `HEAD`，因此生成拟发布的快照前请先提交本地更改。推进开发版本时，请同步更新三个模板中的 `PKG_VERSION` 基础版本。
 
 ### 项目结构
 
