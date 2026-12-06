@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=Fluent Theme for LuCI (lite)
-LUCI_DEPENDS:=+luci-base
+LUCI_DEPENDS:=+luci-base +ucode-mod-math
 LUCI_MINIFY_CSS:=0
 
 PKG_NAME:=luci-theme-fluent-lite
