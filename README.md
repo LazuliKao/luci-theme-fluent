@@ -63,13 +63,7 @@ Auto-detects `opkg` / `apk` and installs the latest release by default:
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh
 ```
 
-Install the `dev` branch preview instead:
-
-```bash
-wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s dev-nightly
-```
-
-The older `nightly` release remains available, but is no longer automatically updated from `main`:
+Install the `nightly` preview built from `dev` instead:
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/LazuliKao/luci-theme-fluent/main/install.sh | sh -s nightly
@@ -81,8 +75,7 @@ After installation, navigate to `System -> Fluent Theme` in the LuCI web interfa
 
 1. Open the release page and download the package file matching your system:
    - Stable releases: <https://github.com/LazuliKao/luci-theme-fluent/releases>
-   - Dev preview: <https://github.com/LazuliKao/luci-theme-fluent/releases/tag/dev-nightly>
-   - Legacy nightly: <https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
+   - Nightly preview: <https://github.com/LazuliKao/luci-theme-fluent/releases/tag/nightly>
 2. Upload the downloaded file to your router, for example into `/tmp/`.
 3. Install it with the matching package manager:
 
@@ -143,7 +136,7 @@ Choose either `LuCI -> Themes -> luci-theme-fluent` or `luci-theme-fluent-lite`,
 - [`dev`](https://github.com/LazuliKao/luci-theme-fluent/tree/dev) contains development sources and OpenWrt package templates. Build the assets before using these templates directly.
 - [`package`](https://github.com/LazuliKao/luci-theme-fluent/tree/package) contains the three complete OpenWrt source packages as sibling directories, including built assets and translations.
 
-CI updates the `package` branch from `dev` after tests and all four SDK builds pass. It is a single-commit snapshot whose history is replaced on updates; `manifest.json` records the source commit and version. Compiled packages are available in stable and `dev-nightly` [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases); tagged releases built from `dev` also include a complete source-package archive. The older `nightly` release remains available separately.
+CI updates the `package` branch from `dev` after tests and all four SDK builds pass. It is a single-commit snapshot whose history is replaced on updates; `manifest.json` records the source commit and version. The `nightly` prerelease provides compiled packages from the current `dev` commit after the same checks. Stable [GitHub Releases](https://github.com/LazuliKao/luci-theme-fluent/releases) built from `dev` tags also include a complete source-package archive.
 
 Use an explicit branch in automated clones and feeds. If the repository's default branch is changed to `dev`, URLs without a branch will use its source templates rather than the existing `main` package layout.
 
