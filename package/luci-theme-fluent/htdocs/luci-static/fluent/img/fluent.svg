@@ -1,4 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Fluent Theme Logo</title>
   <defs>
     <filter id="doc-shadow" x="-12%" y="-10%" width="125%" height="125%">
       <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#001D3D" flood-opacity="0.28" />
