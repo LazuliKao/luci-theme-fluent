@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" fill="none">
+  <title>Fluent Theme Logo</title>
+  <defs>
+    <filter id="doc-shadow" x="-12%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="8" stdDeviation="9" flood-color="#001D3D" flood-opacity="0.28" />
+    </filter>
+    <filter id="wave-layer-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="-4" stdDeviation="6" flood-color="#002855" flood-opacity="0.24" />
+    </filter>
+    <filter id="w-badge-shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="4" dy="8" stdDeviation="8" flood-color="#001024" flood-opacity="0.48" />
+    </filter>
+
+    <linearGradient id="silk-1" x1="68" y1="20" x2="232" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#80F5FF" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="silk-2" x1="68" y1="70" x2="232" y2="150" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0091F8" />
+    </linearGradient>
+    <linearGradient id="silk-3" x1="68" y1="120" x2="232" y2="195" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0078D4" />
+      <stop offset="100%" stop-color="#00509D" />
+    </linearGradient>
+    <linearGradient id="silk-4" x1="68" y1="165" x2="232" y2="236" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#004182" />
+      <stop offset="100%" stop-color="#00264D" />
+    </linearGradient>
+
+    <linearGradient id="ui-pill" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.18" />
+    </linearGradient>
+
+    <linearGradient id="badge-w" x1="18" y1="100" x2="130" y2="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0078D4" />
+      <stop offset="100%" stop-color="#003566" />
+    </linearGradient>
+
+    <clipPath id="card-clip">
+      <rect x="68" y="22" width="168" height="212" rx="34" />
+    </clipPath>
+  </defs>
+
+  <g filter="url(#doc-shadow)">
+    <g clip-path="url(#card-clip)">
+      <rect x="68" y="22" width="168" height="212" fill="url(#silk-1)" />
+      <rect x="92" y="42" width="66" height="26" rx="8" fill="url(#ui-pill)" />
+      <rect x="168" y="42" width="44" height="26" rx="8" fill="#FFFFFF" fill-opacity="0.3" />
+
+      <path
+        d="M 68 106
+           C 110 106, 132 72, 184 72
+           C 212 72, 228 84, 236 96
+           L 236 234 L 68 234 Z"
+        fill="url(#silk-2)"
+        filter="url(#wave-layer-shadow)"
+      />
+      <rect x="144" y="92" width="68" height="12" rx="6" fill="url(#ui-pill)" />
+
+      <path
+        d="M 68 154
+           C 116 154, 142 118, 192 118
+           C 216 118, 228 128, 236 140
+           L 236 234 L 68 234 Z"
+        fill="url(#silk-3)"
+        filter="url(#wave-layer-shadow)"
+      />
+      <circle cx="144" cy="144" r="6" fill="#80F5FF" fill-opacity="0.7" />
+      <rect x="156" y="138" width="56" height="12" rx="6" fill="url(#ui-pill)" />
+
+      <path
+        d="M 68 196
+           C 122 196, 152 166, 200 166
+           C 218 166, 228 174, 236 184
+           L 236 234 L 68 234 Z"
+        fill="url(#silk-4)"
+        filter="url(#wave-layer-shadow)"
+      />
+      <rect x="144" y="186" width="54" height="10" rx="5" fill="#80F5FF" fill-opacity="0.35" />
+    </g>
+    <rect
+      x="68.75" y="22.75" width="166.5" height="210.5" rx="33.25"
+      stroke="#FFFFFF" stroke-opacity="0.35" stroke-width="1.5"
+    />
+  </g>
+
+  <g filter="url(#w-badge-shadow)">
+    <rect x="18" y="100" width="112" height="112" rx="28" fill="url(#badge-w)" />
+    <rect
+      x="18.75" y="100.75" width="110.5" height="110.5" rx="27.25"
+      stroke="#80F5FF" stroke-opacity="0.4" stroke-width="1.5"
+    />
+
+    <path
+      d="M 50.07 133.12 A 37.5 37.5 0 0 1 97.93 133.12"
+      stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"
+    />
+    <path
+      d="M 58.26 141.31 A 26 26 0 0 1 89.74 141.31"
+      stroke="#80F5FF" stroke-width="7" stroke-linecap="round"
+    />
+    <path
+      d="M 66.52 149.58 A 14.5 14.5 0 0 1 81.48 149.58"
+      stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"
+    />
+    <path
+      d="M 50.44 151.01 A 26 26 0 1 0 97.56 151.01"
+      stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"
+    />
+    <circle cx="74" cy="162" r="5" fill="#80F5FF" />
+  </g>
+</svg>
