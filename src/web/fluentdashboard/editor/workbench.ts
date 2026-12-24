@@ -90,6 +90,7 @@ export class Workbench {
   private destroyed = false;
   private libraryFilter = "";
   private libraryCollapsed = false;
+  private collapsedLibraryCategories = new Set<string>();
   private propertiesCollapsed = false;
 
   constructor(
@@ -439,7 +440,11 @@ export class Workbench {
 
     for (const [category, definitions] of categories) {
       const details = element("details", "fluent-dashboard__category");
-      details.open = true;
+      details.open = !this.collapsedLibraryCategories.has(category);
+      details.addEventListener("toggle", () => {
+        if (details.open) this.collapsedLibraryCategories.delete(category);
+        else this.collapsedLibraryCategories.add(category);
+      });
       const summary = element("summary", "fluent-dashboard__category-header");
       summary.append(element("span", "fluent-dashboard__category-name", category), element("span", "fluent-dashboard__badge fluent-dashboard__badge--count", String(definitions.length)));
       const items = element("div", "fluent-dashboard__category-items");
