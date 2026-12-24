@@ -1,0 +1,9 @@
+{
+  "sourceCommit": "7dacb290971bdb5555d9d78c1f6dd1487b5a11be",
+  "version": "1.0.9_p20261224064839",
+  "packages": [
+    "luci-theme-fluent",
+    "luci-theme-fluent-lite",
+    "luci-mod-fluentdashboard"
+  ]
+}
