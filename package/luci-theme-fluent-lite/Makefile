@@ -1,7 +1,7 @@
 include $(TOPDIR)/rules.mk
 
 LUCI_TITLE:=Fluent Theme for LuCI (lite)
-LUCI_DEPENDS:=+luci-base +ucode-mod-math
+LUCI_DEPENDS:=+luci-base +rpcd-mod-ucode +ucode-mod-fs +ucode-mod-math +ucode-mod-uci
 LUCI_MINIFY_CSS:=0
 
 PKG_NAME:=luci-theme-fluent-lite
@@ -22,6 +22,7 @@ define Build/Prepare/$(PKG_NAME)
 	$(CP) $(FLUENT_LITE_SOURCE_DIR)/htdocs/* $(PKG_BUILD_DIR)/htdocs/
 	$(CP) $(FLUENT_LITE_SOURCE_DIR)/root/* $(PKG_BUILD_DIR)/root/
 	$(RM) $(PKG_BUILD_DIR)/htdocs/luci-static/fluent/css/fluent.css
+	$(RM) $(PKG_BUILD_DIR)/root/usr/libexec/fluent/update
 endef
 
 define Package/$(PKG_NAME)/conffiles

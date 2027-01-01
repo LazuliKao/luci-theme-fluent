@@ -56,8 +56,13 @@ error() {
 	exit 0
 }
 
-read -r input
-json_load "$input" || error 'Invalid request'
+if [ -n "$2" ] && [ -f "$2" ]; then
+	input=$(cat "$2")
+	json_load "$input" || error 'Invalid request'
+else
+	read -r input
+	json_load "$input" || error 'Invalid request'
+fi
 
 case "$1" in
 	start_update)
@@ -78,8 +83,12 @@ case "$1" in
 			json_select "$key" || error 'Invalid package'
 			json_get_var url url
 			json_get_var hash sha256
-			case "$url" in https://?*) ;; *) error 'Package URLs must use HTTPS' ;; esac
-			case "$url" in *[[:space:]]*) error 'Invalid package URL' ;; esac
+			case "$url" in
+				https://github.com/LazuliKao/luci-theme-fluent/releases/download/?*|\
+				https://ghfast.top/https://github.com/LazuliKao/luci-theme-fluent/releases/download/?*) ;;
+				*) error 'Package URL is not from an allowed Fluent release source' ;;
+			esac
+			case "$url" in *[[:space:]]*|*../*|*/..*) error 'Invalid package URL' ;; esac
 			case "$hash" in ''|*[!a-fA-F0-9]*) error 'Invalid SHA-256 digest' ;; esac
 			[ "${#hash}" -eq 64 ] || error 'Missing SHA-256 digest'
 			printf '%s\t%s\n' "$hash" "$url" >> "$job/packages" || error 'Unable to write package manifest'

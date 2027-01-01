@@ -1,0 +1,388 @@
+'use strict';
+
+import * as fs from 'fs';
+import { cursor } from 'uci';
+
+const BG_PATH = '/www/luci-static/fluent/background';
+const TMP_PATH = '/tmp/fluent_background.tmp';
+const UPDATE_WORK = '/tmp/fluent-updater';
+const UPDATE_SCRIPT = '/usr/libexec/fluent/update';
+
+const ALLOWED_URL_PREFIXES = [
+	'https://github.com/LazuliKao/luci-theme-fluent/releases/download/',
+	'https://ghfast.top/https://github.com/LazuliKao/luci-theme-fluent/releases/download/'
+];
+
+function valid_filename(name) {
+	return type(name) == 'string' &&
+		length(name) > 0 &&
+		name != '.' &&
+		name != '..' &&
+		index(name, '/') < 0 &&
+		index(name, '\0') < 0;
+}
+
+function valid_update_url(url) {
+	if (type(url) != 'string' || match(url, /\s/) || index(url, '..') >= 0)
+		return false;
+
+	for (let prefix in ALLOWED_URL_PREFIXES) {
+		if (index(url, prefix) == 0 && length(url) > length(prefix))
+			return true;
+	}
+
+	return false;
+}
+
+function get_avail_kb() {
+	if (type(fs.statvfs) == 'function') {
+		let info = fs.statvfs('/');
+		if (info && info.bavail != null && info.frsize)
+			return int((info.bavail * info.frsize) / 1024);
+	}
+
+	let proc = fs.popen('df -Pk / 2>/dev/null');
+	if (!proc)
+		return 0;
+
+	let output = proc.read('all') || '';
+	proc.close();
+
+	let lines = split(trim(output), '\n');
+	if (length(lines) < 2)
+		return 0;
+
+	let cols = split(trim(lines[length(lines) - 1]), /[ \t]+/);
+	return int(cols[3] || '0') || 0;
+}
+
+function parse_apk_db() {
+	let fd = fs.open('/lib/apk/db/installed', 'r');
+	if (!fd)
+		return null;
+
+	let version = '';
+	let installed_i18n = [];
+	let cur_pkg = null;
+	let cur_ver = '';
+
+	for (let line = fd.read('line'); length(line); line = fd.read('line')) {
+		line = rtrim(line, '\r\n');
+		if (line == '') {
+			if (cur_pkg == 'luci-theme-fluent')
+				version = cur_ver;
+			else if (cur_pkg && index(cur_pkg, 'luci-i18n-fluent-') == 0)
+				push(installed_i18n, substr(cur_pkg, 17));
+			cur_pkg = null;
+			cur_ver = '';
+		} else if (substr(line, 0, 2) == 'P:') {
+			cur_pkg = substr(line, 2);
+		} else if (substr(line, 0, 2) == 'V:') {
+			cur_ver = substr(line, 2);
+		}
+	}
+
+	if (cur_pkg == 'luci-theme-fluent')
+		version = cur_ver;
+	else if (cur_pkg && index(cur_pkg, 'luci-i18n-fluent-') == 0)
+		push(installed_i18n, substr(cur_pkg, 17));
+
+	fd.close();
+	return { version, pkg_type: 'apk', installed_i18n };
+}
+
+function parse_opkg_db() {
+	let fd = fs.open('/usr/lib/opkg/status', 'r');
+	if (!fd)
+		return null;
+
+	let version = '';
+	let installed_i18n = [];
+	let cur_pkg = null;
+	let cur_ver = '';
+
+	for (let line = fd.read('line'); length(line); line = fd.read('line')) {
+		line = rtrim(line, '\r\n');
+		if (line == '') {
+			if (cur_pkg == 'luci-theme-fluent')
+				version = cur_ver;
+			else if (cur_pkg && index(cur_pkg, 'luci-i18n-fluent-') == 0)
+				push(installed_i18n, substr(cur_pkg, 17));
+			cur_pkg = null;
+			cur_ver = '';
+		} else if (index(line, 'Package: ') == 0) {
+			cur_pkg = substr(line, 9);
+		} else if (index(line, 'Version: ') == 0) {
+			cur_ver = substr(line, 9);
+		}
+	}
+
+	if (cur_pkg == 'luci-theme-fluent')
+		version = cur_ver;
+	else if (cur_pkg && index(cur_pkg, 'luci-i18n-fluent-') == 0)
+		push(installed_i18n, substr(cur_pkg, 17));
+
+	fd.close();
+	return { version, pkg_type: 'ipk', installed_i18n };
+}
+
+function get_version_info() {
+	if (fs.access('/lib/apk/db/installed')) {
+		let info = parse_apk_db();
+		if (info)
+			return info;
+	}
+
+	if (fs.access('/usr/lib/opkg/status')) {
+		let info = parse_opkg_db();
+		if (info)
+			return info;
+	}
+
+	let has_apk = fs.access('/usr/bin/apk') || fs.access('/sbin/apk');
+	let pkg_type = has_apk ? 'apk' : 'ipk';
+	let version = '';
+	let installed_i18n = [];
+
+	if (has_apk) {
+		let p1 = fs.popen("apk list -I luci-theme-fluent 2>/dev/null | awk '{print $1}' | sed 's/^luci-theme-fluent-//' | head -1");
+		if (p1) {
+			version = trim(p1.read('all') || '');
+			p1.close();
+		}
+		let p2 = fs.popen("apk info 2>/dev/null | sed -n 's/^luci-i18n-fluent-//p'");
+		if (p2) {
+			for (let lang in split(trim(p2.read('all') || ''), '\n'))
+				if (length(lang)) push(installed_i18n, lang);
+			p2.close();
+		}
+	} else {
+		let p1 = fs.popen("opkg status luci-theme-fluent 2>/dev/null | sed -n 's/^Version: //p'");
+		if (p1) {
+			version = trim(p1.read('all') || '');
+			p1.close();
+		}
+		let p2 = fs.popen("opkg list-installed 2>/dev/null | awk '/^luci-i18n-fluent-/ { sub(/^luci-i18n-fluent-/, \"\", $1); print $1 }'");
+		if (p2) {
+			for (let lang in split(trim(p2.read('all') || ''), '\n'))
+				if (length(lang)) push(installed_i18n, lang);
+			p2.close();
+		}
+	}
+
+	return { version, pkg_type, installed_i18n };
+}
+
+function read_tail_lines(path, max_lines) {
+	let content = fs.readfile(path);
+	if (!content)
+		return '';
+
+	let lines = split(content, '\n');
+	if (length(lines) <= max_lines)
+		return content;
+
+	return join('\n', slice(lines, length(lines) - max_lines));
+}
+
+function handle_update_status(job_arg) {
+	let id = (type(job_arg) == 'string' && length(job_arg))
+		? job_arg
+		: trim(fs.readfile(UPDATE_WORK + '/latest') || '');
+
+	if (!length(id))
+		return { result: 0, stage: 'idle' };
+
+	if (!match(id, /^job\.[A-Za-z0-9]+$/))
+		return { result: 1, message: 'Invalid job' };
+
+	let job_dir = UPDATE_WORK + '/' + id;
+	let state_raw = fs.readfile(job_dir + '/state');
+	if (state_raw == null)
+		return { result: 1, message: 'Update job no longer available' };
+
+	let state = trim(state_raw);
+	if (state == 'downloading' || state == 'installing') {
+		let pid = trim(fs.readfile(job_dir + '/pid') || '');
+		if (length(pid) && (!match(pid, /^[0-9]+$/) || !fs.stat('/proc/' + pid)))
+			state = 'error';
+	}
+
+	return {
+		result: 0,
+		job: id,
+		stage: state,
+		log: read_tail_lines(job_dir + '/log', 100)
+	};
+}
+
+function handle_start_update(manifest_str) {
+	if (type(manifest_str) != 'string' || !length(manifest_str))
+		return { result: 1, message: 'Invalid package manifest' };
+
+	let manifest;
+	try {
+		manifest = json(manifest_str);
+	} catch (e) {
+		return { result: 1, message: 'Invalid package manifest' };
+	}
+
+	if (type(manifest) != 'object' || type(manifest.packages) != 'array' || !length(manifest.packages))
+		return { result: 1, message: 'Missing packages' };
+
+	if (length(manifest.packages) > 32)
+		return { result: 1, message: 'Too many packages' };
+
+	for (let pkg in manifest.packages) {
+		if (type(pkg) != 'object')
+			return { result: 1, message: 'Invalid package' };
+		if (!valid_update_url(pkg.url))
+			return { result: 1, message: 'Package URL is not from an allowed Fluent release source' };
+		if (type(pkg.sha256) != 'string' || !match(pkg.sha256, /^[a-fA-F0-9]{64}$/))
+			return { result: 1, message: 'Invalid SHA-256 digest' };
+	}
+
+	fs.mkdir(UPDATE_WORK, 0700);
+	let req_dir = fs.mkdtemp(UPDATE_WORK + '/req.XXXXXX');
+	if (!req_dir)
+		return { result: 1, message: 'Unable to create request directory' };
+
+	let req_file = req_dir + '/request.json';
+	let payload = sprintf('%J\n', { manifest: manifest_str });
+	let ok = fs.writefile(req_file, payload);
+	if (ok != length(payload)) {
+		fs.unlink(req_file);
+		fs.rmdir(req_dir);
+		return { result: 1, message: 'Unable to stage update request' };
+	}
+
+	let proc = fs.popen(sprintf('/bin/sh %s start_update %s', UPDATE_SCRIPT, req_file));
+	let output = proc ? trim(proc.read('all') || '') : '';
+	if (proc)
+		proc.close();
+
+	fs.unlink(req_file);
+	fs.rmdir(req_dir);
+
+	if (!length(output))
+		return { result: 1, message: 'Unable to start update' };
+
+	try {
+		return json(output);
+	} catch (e) {
+		return { result: 1, message: 'Invalid updater response' };
+	}
+}
+
+function move_file(src, dst) {
+	if (fs.rename(src, dst)) {
+		fs.chmod(dst, 0644);
+		return true;
+	}
+
+	let reader = fs.open(src, 'r');
+	if (!reader)
+		return false;
+
+	let part = dst + '.fluent.tmp';
+	let writer = fs.open(part, 'w', 0644);
+	if (!writer) {
+		reader.close();
+		return false;
+	}
+
+	let ok = true;
+	while (true) {
+		let chunk = reader.read(65536);
+		if (!length(chunk))
+			break;
+		if (writer.write(chunk) != length(chunk)) {
+			ok = false;
+			break;
+		}
+	}
+
+	reader.close();
+	writer.close();
+
+	if (!ok || !fs.rename(part, dst)) {
+		fs.unlink(part);
+		return false;
+	}
+
+	fs.chmod(dst, 0644);
+	fs.unlink(src);
+	return true;
+}
+
+return {
+	'luci.fluent': {
+		avail: {
+			call: function() {
+				return { avail: get_avail_kb() };
+			}
+		},
+		remove: {
+			args: { filename: '' },
+			call: function(request) {
+				let name = request.args?.filename;
+				if (!valid_filename(name))
+					return { result: 255 };
+
+				let target = BG_PATH + '/' + name;
+				if (!fs.stat(target))
+					return { result: 0 };
+
+				return { result: fs.unlink(target) ? 0 : 1 };
+			}
+		},
+		rename: {
+			args: { newname: '' },
+			call: function(request) {
+				let name = request.args?.newname;
+				if (!valid_filename(name))
+					return { result: 255 };
+
+				if (!fs.stat(BG_PATH))
+					fs.mkdir(BG_PATH, 0755);
+
+				let target = BG_PATH + '/' + name;
+				return { result: move_file(TMP_PATH, target) ? 0 : 1 };
+			}
+		},
+		set_mode: {
+			args: { mode: '' },
+			call: function(request) {
+				let mode = request.args?.mode;
+				if (!(mode in [ 'light', 'dark', 'auto' ]))
+					return { result: 255 };
+
+				let cfg = cursor();
+				cfg.load('fluent');
+				let section = cfg.get_first('fluent', 'global') || cfg.add('fluent', 'global');
+				if (!section)
+					return { result: 1 };
+
+				let ok = cfg.set('fluent', section, 'mode', mode) && cfg.commit('fluent');
+				return { result: ok ? 0 : 1 };
+			}
+		},
+		get_version: {
+			call: function() {
+				return get_version_info();
+			}
+		},
+		start_update: {
+			args: { manifest: '' },
+			call: function(request) {
+				return handle_start_update(request.args?.manifest);
+			}
+		},
+		update_status: {
+			args: { job: '' },
+			call: function(request) {
+				return handle_update_status(request.args?.job);
+			}
+		}
+	}
+};

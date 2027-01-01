@@ -1,0 +1,134 @@
+'use strict';
+
+import * as fs from 'fs';
+import { cursor } from 'uci';
+
+const BG_PATH = '/www/luci-static/fluent/background';
+const TMP_PATH = '/tmp/fluent_background.tmp';
+
+function valid_filename(name) {
+	return type(name) == 'string' &&
+		length(name) > 0 &&
+		name != '.' &&
+		name != '..' &&
+		index(name, '/') < 0 &&
+		index(name, '\0') < 0;
+}
+
+function get_avail_kb() {
+	if (type(fs.statvfs) == 'function') {
+		let info = fs.statvfs('/');
+		if (info && info.bavail != null && info.frsize)
+			return int((info.bavail * info.frsize) / 1024);
+	}
+
+	let proc = fs.popen('df -Pk / 2>/dev/null');
+	if (!proc)
+		return 0;
+
+	let output = proc.read('all') || '';
+	proc.close();
+
+	let lines = split(trim(output), '\n');
+	if (length(lines) < 2)
+		return 0;
+
+	let cols = split(trim(lines[length(lines) - 1]), /[ \t]+/);
+	return int(cols[3] || '0') || 0;
+}
+
+function move_file(src, dst) {
+	if (fs.rename(src, dst)) {
+		fs.chmod(dst, 0644);
+		return true;
+	}
+
+	let reader = fs.open(src, 'r');
+	if (!reader)
+		return false;
+
+	let part = dst + '.fluent.tmp';
+	let writer = fs.open(part, 'w', 0644);
+	if (!writer) {
+		reader.close();
+		return false;
+	}
+
+	let ok = true;
+	while (true) {
+		let chunk = reader.read(65536);
+		if (!length(chunk))
+			break;
+		if (writer.write(chunk) != length(chunk)) {
+			ok = false;
+			break;
+		}
+	}
+
+	reader.close();
+	writer.close();
+
+	if (!ok || !fs.rename(part, dst)) {
+		fs.unlink(part);
+		return false;
+	}
+
+	fs.chmod(dst, 0644);
+	fs.unlink(src);
+	return true;
+}
+
+return {
+	'luci.fluent': {
+		avail: {
+			call: function() {
+				return { avail: get_avail_kb() };
+			}
+		},
+		remove: {
+			args: { filename: '' },
+			call: function(request) {
+				let name = request.args?.filename;
+				if (!valid_filename(name))
+					return { result: 255 };
+
+				let target = BG_PATH + '/' + name;
+				if (!fs.stat(target))
+					return { result: 0 };
+
+				return { result: fs.unlink(target) ? 0 : 1 };
+			}
+		},
+		rename: {
+			args: { newname: '' },
+			call: function(request) {
+				let name = request.args?.newname;
+				if (!valid_filename(name))
+					return { result: 255 };
+
+				if (!fs.stat(BG_PATH))
+					fs.mkdir(BG_PATH, 0755);
+
+				let target = BG_PATH + '/' + name;
+				return { result: move_file(TMP_PATH, target) ? 0 : 1 };
+			}
+		},
+		set_mode: {
+			args: { mode: '' },
+			call: function(request) {
+				let mode = request.args?.mode;
+				if (!(mode in [ 'light', 'dark', 'auto' ]))
+					return { result: 255 };
+
+				let cfg = cursor();
+				cfg.load('fluent');
+				let section = cfg.get_first('fluent', 'global') || cfg.add('fluent', 'global');
+				if (!section)
+					return { result: 1 };
+
+				let ok = cfg.set('fluent', section, 'mode', mode) && cfg.commit('fluent');
+				return { result: ok ? 0 : 1 };
+			}
+		}
+	}
+};
