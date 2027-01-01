@@ -364,12 +364,16 @@ const module: Module = {
   renderTabMenu(this: Module, tree: MenuNode, url: string, level: number | undefined, hiddenPaths: ReadonlySet<string>): HTMLElement {
     const primaryPath = L.env.dispatchpath.slice(0, 2).join("/");
     const itemPath = L.env.dispatchpath.slice(0, 3).join("/");
+    const container = document.querySelector("#tabmenu") as HTMLElement | null;
+    const currentLevel = (level || 0) + 1;
     if (hiddenPaths.has(primaryPath) || hiddenPaths.has(itemPath)) {
+      if (container && currentLevel === 1) {
+        container.innerHTML = "";
+        container.style.display = "none";
+      }
       // biome-ignore lint/complexity/noUselessFragments: LuCI TSX requires DocumentFragment for empty returns
       return <></>;
     }
-    const container = document.querySelector("#tabmenu") as HTMLElement | null;
-    const currentLevel = (level || 0) + 1;
     const tabContainer = <ul class="tabs"></ul>;
     const children = ui.menu.getChildren(tree);
     let activeNode: MenuNode | null = null;
