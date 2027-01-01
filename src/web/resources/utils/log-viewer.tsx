@@ -1,3 +1,5 @@
+import { observeDomMutations } from "./dom-observer";
+
 /**
  * Log Viewer Utility for OpenWrt LuCI System Logs & Kernel Logs
  * Replaces plain textarea#syslog with a rich, theme-aware, interactive log viewer.
@@ -16,6 +18,13 @@ interface ParsedLogLine {
 
 const LS_WRAP_KEY = "fluent-log-wordwrap";
 const LS_AUTOSCROLL_KEY = "fluent-log-autoscroll";
+const INITIAL_RENDER_LINE_LIMIT = 2000;
+let logViewerInitialized = false;
+
+function isLogViewerPage(): boolean {
+  const page = document.body?.getAttribute("data-page") || "";
+  return page.startsWith("admin-status-logs-syslog") || page.startsWith("admin-status-logs-dmesg");
+}
 
 function formatTimestamp(timeStr: string): string {
   // If float seconds (dmesg): e.g. "0.000000" or "  1234.567890"
@@ -97,23 +106,27 @@ function fallbackCopy(text: string): boolean {
 }
 
 export function setupLogViewer() {
-  // 1. Check existing textarea#syslog in DOM
-  const existing = document.getElementById("syslog") as HTMLTextAreaElement | null;
-  if (existing) {
-    enhanceSyslogTextarea(existing);
-  }
+  if (logViewerInitialized || !isLogViewerPage()) return;
+  logViewerInitialized = true;
 
-  // 2. Observe DOM mutations for dynamic page loading / tab switches in LuCI SPA
-  const bodyObserver = new MutationObserver(() => {
+  const tryEnhance = () => {
     const textarea = document.getElementById("syslog") as HTMLTextAreaElement | null;
     if (textarea && textarea.getAttribute("data-fluent-log-transformed") !== "true") {
       enhanceSyslogTextarea(textarea);
     }
-  });
+  };
 
-  bodyObserver.observe(document.body, {
-    childList: true,
-    subtree: true,
+  tryEnhance();
+
+  observeDomMutations({
+    onAdded: (added) => {
+      for (const el of added) {
+        if (el.id === "syslog" || el.querySelector("#syslog")) {
+          tryEnhance();
+          return;
+        }
+      }
+    },
   });
 }
 
@@ -122,9 +135,16 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
   textarea.setAttribute("data-fluent-log-transformed", "true");
 
   // Read saved toggle states from localStorage
-  let isWordWrap = localStorage.getItem(LS_WRAP_KEY) === "true";
-  let isAutoScroll = localStorage.getItem(LS_AUTOSCROLL_KEY) !== "false";
+  let isWordWrap = false;
+  let isAutoScroll = true;
+  try {
+    isWordWrap = localStorage.getItem(LS_WRAP_KEY) === "true";
+    isAutoScroll = localStorage.getItem(LS_AUTOSCROLL_KEY) !== "false";
+  } catch (_e) {}
   let isFullscreen = false;
+  let showAllLines = false;
+  let lastRenderedText: string | null = null;
+  let renderFrame = 0;
 
   let originalParent: Node | null = null;
   let originalNextSibling: Node | null = null;
@@ -136,28 +156,28 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
         <div class="fluent-log-viewer__stats">
           <span class="fluent-log-viewer__badge fluent-log-viewer__badge--lines">
             <span class="fluent-log-viewer__badge-icon fluent-log-viewer__badge-icon--lines"></span>
-            <span class="fluent-log-viewer__badge-count" id="fluentLogCountLines">
+            <span class="fluent-log-viewer__badge-count" data-stat="lines">
               0
             </span>
             <span class="fluent-log-viewer__badge-label">{_("Lines")}</span>
           </span>
           <span class="fluent-log-viewer__badge fluent-log-viewer__badge--errors">
             <span class="fluent-log-viewer__badge-icon fluent-log-viewer__badge-icon--errors"></span>
-            <span class="fluent-log-viewer__badge-count" id="fluentLogCountErrors">
+            <span class="fluent-log-viewer__badge-count" data-stat="errors">
               0
             </span>
             <span class="fluent-log-viewer__badge-label">{_("Errors")}</span>
           </span>
           <span class="fluent-log-viewer__badge fluent-log-viewer__badge--warnings">
             <span class="fluent-log-viewer__badge-icon fluent-log-viewer__badge-icon--warnings"></span>
-            <span class="fluent-log-viewer__badge-count" id="fluentLogCountWarnings">
+            <span class="fluent-log-viewer__badge-count" data-stat="warnings">
               0
             </span>
             <span class="fluent-log-viewer__badge-label">{_("Warnings")}</span>
           </span>
           <span class="fluent-log-viewer__badge fluent-log-viewer__badge--disconnects">
             <span class="fluent-log-viewer__badge-icon fluent-log-viewer__badge-icon--disconnects"></span>
-            <span class="fluent-log-viewer__badge-count" id="fluentLogCountDisconnects">
+            <span class="fluent-log-viewer__badge-count" data-stat="disconnects">
               0
             </span>
             <span class="fluent-log-viewer__badge-label">{_("Disconnects")}</span>
@@ -193,10 +213,10 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
     </div>
   ) as HTMLElement;
 
-  const countLinesEl = viewer.querySelector("#fluentLogCountLines") as HTMLElement;
-  const countErrorsEl = viewer.querySelector("#fluentLogCountErrors") as HTMLElement;
-  const countWarningsEl = viewer.querySelector("#fluentLogCountWarnings") as HTMLElement;
-  const countDisconnectsEl = viewer.querySelector("#fluentLogCountDisconnects") as HTMLElement;
+  const countLinesEl = viewer.querySelector('[data-stat="lines"]') as HTMLElement;
+  const countErrorsEl = viewer.querySelector('[data-stat="errors"]') as HTMLElement;
+  const countWarningsEl = viewer.querySelector('[data-stat="warnings"]') as HTMLElement;
+  const countDisconnectsEl = viewer.querySelector('[data-stat="disconnects"]') as HTMLElement;
   const bodyEl = viewer.querySelector(".fluent-log-viewer__body") as HTMLElement;
   const contentEl = viewer.querySelector(".fluent-log-viewer__content") as HTMLElement;
   const wrapBtn = viewer.querySelector('[data-action="wrap"]') as HTMLElement;
@@ -282,8 +302,9 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
     bodyEl.scrollTo({ top: bodyEl.scrollHeight, behavior: "smooth" });
   });
 
-  fullscreenBtn.addEventListener("click", () => {
-    isFullscreen = !isFullscreen;
+  const setFullscreen = (next: boolean) => {
+    if (isFullscreen === next) return;
+    isFullscreen = next;
     fullscreenBtn.classList.toggle("active", isFullscreen);
 
     if (isFullscreen) {
@@ -293,8 +314,8 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
       viewer.classList.add("fluent-log-viewer--fullscreen");
       document.body.classList.add("fluent-log-fullscreen");
     } else {
-      if (originalParent) {
-        originalParent.insertBefore(viewer, originalNextSibling);
+      if (originalParent && (originalParent as Node).isConnected) {
+        originalParent.insertBefore(viewer, originalNextSibling?.parentNode === originalParent ? originalNextSibling : null);
       }
       viewer.classList.remove("fluent-log-viewer--fullscreen");
       document.body.classList.remove("fluent-log-fullscreen");
@@ -305,7 +326,18 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
       iconEl.classList.toggle("fluent-log-viewer__icon--fullscreen", !isFullscreen);
       iconEl.classList.toggle("fluent-log-viewer__icon--fullscreen-exit", isFullscreen);
     }
+  };
+
+  fullscreenBtn.addEventListener("click", () => {
+    setFullscreen(!isFullscreen);
   });
+
+  const onEscapeFullscreen = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && isFullscreen) {
+      setFullscreen(false);
+    }
+  };
+  document.addEventListener("keydown", onEscapeFullscreen);
 
   function showFeedback(btn: HTMLElement, msg: string) {
     const origTitle = btn.getAttribute("title") || "";
@@ -397,9 +429,12 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
   }
 
   // Render log lines into DOM
-  function renderLogs() {
+  function renderLogs(force = false) {
     if (!textarea) return;
     const rawText = textarea.value || textarea.textContent || "";
+    if (!force && rawText === lastRenderedText) return;
+    lastRenderedText = rawText;
+
     const { lines, errors, warnings, disconnects } = parseLogText(rawText);
 
     countLinesEl.textContent = String(lines.length);
@@ -407,10 +442,31 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
     countWarningsEl.textContent = String(warnings);
     countDisconnectsEl.textContent = String(disconnects);
 
+    const truncatedCount = !showAllLines && lines.length > INITIAL_RENDER_LINE_LIMIT ? lines.length - INITIAL_RENDER_LINE_LIMIT : 0;
+    const visibleLines = truncatedCount > 0 ? lines.slice(truncatedCount) : lines;
+
     // Build document fragment for performance
     const fragment = document.createDocumentFragment();
 
-    lines.forEach((l) => {
+    if (truncatedCount > 0) {
+      const notice = document.createElement("div");
+      notice.className = "fluent-log-viewer__truncated";
+      const showAllBtn = document.createElement("button");
+      showAllBtn.type = "button";
+      showAllBtn.className = "btn cbi-button";
+      showAllBtn.textContent = _("Show all %d lines").format(lines.length);
+      showAllBtn.addEventListener("click", () => {
+        showAllLines = true;
+        renderLogs(true);
+      });
+      const text = document.createElement("span");
+      text.textContent = _("Showing latest %d of %d lines.").format(visibleLines.length, lines.length);
+      notice.appendChild(text);
+      notice.appendChild(showAllBtn);
+      fragment.appendChild(notice);
+    }
+
+    visibleLines.forEach((l) => {
       const lineEl = document.createElement("div");
       lineEl.className = `fluent-log-viewer__line fluent-log-viewer__line--${l.levelType}${l.isDisconnect ? " fluent-log-viewer__line--disconnect" : ""}`;
 
@@ -449,8 +505,7 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
       fragment.appendChild(lineEl);
     });
 
-    contentEl.innerHTML = "";
-    contentEl.appendChild(fragment);
+    contentEl.replaceChildren(fragment);
 
     if (isAutoScroll) {
       requestAnimationFrame(() => {
@@ -459,31 +514,53 @@ function enhanceSyslogTextarea(textarea: HTMLTextAreaElement) {
     }
   }
 
+  const scheduleRender = () => {
+    if (renderFrame) return;
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = 0;
+      renderLogs();
+    });
+  };
+
   // Initial render
   renderLogs();
 
-  // Reactive observer for value changes on textarea element
-  const observer = new MutationObserver(() => {
-    renderLogs();
-  });
-  observer.observe(textarea, { childList: true, characterData: true, subtree: true, attributes: true });
+  // Reactive observer for text-node updates on textarea (excluding attribute mutations like rows=...)
+  const observer = new MutationObserver(scheduleRender);
+  observer.observe(textarea, { childList: true, characterData: true, subtree: true });
 
   // Override textarea.value property descriptor to catch programmatic updates from LuCI
-  const originalValueSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-  if (originalValueSetter) {
+  const valueDescriptor = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value");
+  if (valueDescriptor?.set && valueDescriptor?.get) {
     Object.defineProperty(textarea, "value", {
       set(val) {
-        originalValueSetter.call(this, val);
-        renderLogs();
+        valueDescriptor.set?.call(this, val);
+        scheduleRender();
       },
       get() {
-        return Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.get?.call(this);
+        return valueDescriptor.get?.call(this);
       },
       configurable: true,
     });
   }
 
   // Listen for input / change events
-  textarea.addEventListener("input", renderLogs);
-  textarea.addEventListener("change", renderLogs);
+  textarea.addEventListener("input", scheduleRender);
+  textarea.addEventListener("change", scheduleRender);
+
+  // Clean up observer and fullscreen state if textarea is removed from DOM
+  const stopDetachWatch = observeDomMutations({
+    onRemoved: () => {
+      if (!textarea.isConnected) {
+        if (renderFrame) cancelAnimationFrame(renderFrame);
+        observer.disconnect();
+        document.removeEventListener("keydown", onEscapeFullscreen);
+        if (isFullscreen) {
+          document.body.classList.remove("fluent-log-fullscreen");
+          viewer.remove();
+        }
+        stopDetachWatch();
+      }
+    },
+  });
 }

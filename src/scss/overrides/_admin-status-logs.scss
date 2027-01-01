@@ -185,6 +185,19 @@
       box-sizing: border-box;
     }
 
+    &__truncated {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--fluent-space-sm);
+      padding: var(--fluent-space-xs) var(--fluent-space-md);
+      background-color: var(--fluent-bg-hover);
+      border-bottom: 1px solid var(--fluent-card-border);
+      color: var(--fluent-text-secondary);
+      font-family: var(--fluent-font-family);
+      font-size: var(--fluent-font-size-sm);
+    }
+
     &__line {
       display: flex;
       align-items: baseline;

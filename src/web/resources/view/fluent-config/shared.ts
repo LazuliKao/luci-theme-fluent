@@ -146,22 +146,28 @@ export const configureHexColorValue = (option: LuCI.form.Value, selectorSuffix: 
   };
 
   option.render = (optionIndex: number, sectionId: string, inTable: boolean) => {
-    const el = form.Value.prototype.render.call(option, optionIndex, sectionId, inTable);
+    const rendered = form.Value.prototype.render.call(option, optionIndex, sectionId, inTable);
 
-    const bindPicker = () => {
-      const textInput = document.querySelector<HTMLInputElement>(`[id^="widget.cbid.fluent."][id$=".${selectorSuffix}"]`);
+    const bindPicker = (root?: ParentNode | null) => {
+      const selector = `[id^="widget.cbid.fluent."][id$=".${selectorSuffix}"]`;
+      const textInput = root?.querySelector<HTMLInputElement>(selector) ?? document.querySelector<HTMLInputElement>(selector);
       if (textInput) {
         createColorPicker(textInput, (value) => publishPreview(selectorSuffix, value));
       }
     };
 
-    if (useAnimationFrame) {
-      requestAnimationFrame(bindPicker);
-    } else {
-      setTimeout(bindPicker, 0);
-    }
+    void Promise.resolve(rendered).then((node) => {
+      const root = node instanceof Element || node instanceof DocumentFragment ? node : null;
+      if (root?.querySelector(`[id^="widget.cbid.fluent."][id$=".${selectorSuffix}"]`)) {
+        bindPicker(root);
+      } else if (useAnimationFrame) {
+        requestAnimationFrame(() => bindPicker(root));
+      } else {
+        setTimeout(() => bindPicker(root), 0);
+      }
+    });
 
-    return el;
+    return rendered;
   };
 };
 

@@ -1,4 +1,5 @@
 import { getEffectiveDocumentDirection, getRectInlineStart, getViewportInlineSize, setInlineCssCustomProperties } from "./direction";
+import { observeDomMutations } from "./dom-observer";
 
 /**
  * Monitor native select elements and dynamically replace/transform them
@@ -6,11 +7,20 @@ import { getEffectiveDocumentDirection, getRectInlineStart, getViewportInlineSiz
  */
 let selectDropdownListenersRegistered = false;
 let selectsInitialized = false;
+let openDropdownCount = 0;
 const selectLifecycles = new WeakMap<HTMLSelectElement, { dropdown: HTMLElement; dispose: () => void; refreshAncestors: () => void }>();
 let nextSelectId = 0;
 
+function syncOpenDropdownCount() {
+  openDropdownCount = document.querySelectorAll("cbi-dropdown[open], .cbi-dropdown[open], .fluent-custom-select[open]").length;
+}
+
 function updateOpenDropdownPositions() {
-  document.querySelectorAll("cbi-dropdown[open], .cbi-dropdown[open], .fluent-custom-select[open]").forEach((dropdown) => {
+  if (openDropdownCount === 0) return;
+
+  const openDropdowns = document.querySelectorAll("cbi-dropdown[open], .cbi-dropdown[open], .fluent-custom-select[open]");
+  openDropdownCount = openDropdowns.length;
+  openDropdowns.forEach((dropdown) => {
     if (!(dropdown instanceof HTMLElement)) return;
 
     if (dropdown.classList.contains("fluent-custom-select")) {
@@ -59,8 +69,10 @@ function registerSelectDropdownListeners() {
   );
 
   const dropdownObserver = new MutationObserver((mutations) => {
+    let changed = false;
     mutations.forEach((mutation) => {
       if (mutation.type === "attributes" && mutation.attributeName === "open") {
+        changed = true;
         const target = mutation.target as HTMLElement;
         if (target.hasAttribute("open")) {
           if (target.classList.contains("fluent-custom-select")) {
@@ -74,6 +86,7 @@ function registerSelectDropdownListeners() {
         }
       }
     });
+    if (changed) syncOpenDropdownCount();
   });
 
   dropdownObserver.observe(document.body, {
@@ -93,57 +106,53 @@ export function setupFluentSelects() {
   transformAllSelects();
   upgradeNativeDropdowns();
 
-  // 2. Discover additions and dispose removed subtrees after connected moves settle.
-  const observer = new MutationObserver((mutations) => {
-    const removedSelects = new Set<HTMLSelectElement>();
-    mutations.forEach((mutation) => {
-      mutation.removedNodes.forEach((node) => {
-        if (node instanceof HTMLSelectElement) removedSelects.add(node);
-        else if (node instanceof Element) {
-          node.querySelectorAll("select").forEach((select) => {
+  // 2. Discover additions and dispose removed subtrees via shared observer
+  observeDomMutations({
+    onAdded: (added) => {
+      for (const el of added) {
+        if (!el.isConnected) continue;
+        if (el.tagName === "SELECT") {
+          transformSelect(el as HTMLSelectElement);
+        } else if (el.tagName === "CBI-DROPDOWN" || el.classList.contains("cbi-dropdown")) {
+          if (!el.classList.contains("fluent-custom-select")) {
+            upgradeNativeDropdown(el as HTMLElement);
+          }
+        } else {
+          el.querySelectorAll("select").forEach((select) => {
+            transformSelect(select as HTMLSelectElement);
+          });
+          el.querySelectorAll("cbi-dropdown, .cbi-dropdown").forEach((dropdown) => {
+            if (!dropdown.classList.contains("fluent-custom-select")) {
+              upgradeNativeDropdown(dropdown as HTMLElement);
+            }
+          });
+        }
+      }
+    },
+    onRemoved: (removed) => {
+      const removedSelects = new Set<HTMLSelectElement>();
+      for (const el of removed) {
+        if (el instanceof HTMLSelectElement) {
+          removedSelects.add(el);
+        } else {
+          el.querySelectorAll("select").forEach((select) => {
             removedSelects.add(select);
           });
         }
-      });
-      mutation.addedNodes.forEach((node) => {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const el = node as HTMLElement;
-          if (el.tagName === "SELECT") {
-            transformSelect(el as HTMLSelectElement);
-          } else if (el.tagName === "CBI-DROPDOWN" || el.classList.contains("cbi-dropdown")) {
-            if (!el.classList.contains("fluent-custom-select")) {
-              upgradeNativeDropdown(el);
-            }
-          } else {
-            el.querySelectorAll("select").forEach((select) => {
-              transformSelect(select as HTMLSelectElement);
-            });
-            el.querySelectorAll("cbi-dropdown, .cbi-dropdown").forEach((dropdown) => {
-              if (!dropdown.classList.contains("fluent-custom-select")) {
-                upgradeNativeDropdown(dropdown as HTMLElement);
-              }
-            });
-          }
-        }
-      });
-    });
-    removedSelects.forEach((select) => {
-      const lifecycle = selectLifecycles.get(select);
-      if (!lifecycle) return;
-      if (!select.isConnected) lifecycle.dispose();
-      else {
-        if (select.nextElementSibling !== lifecycle.dropdown) {
-          closeCustomDropdown(lifecycle.dropdown);
-          select.after(lifecycle.dropdown);
-        }
-        lifecycle.refreshAncestors();
       }
-    });
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
+      removedSelects.forEach((select) => {
+        const lifecycle = selectLifecycles.get(select);
+        if (!lifecycle) return;
+        if (!select.isConnected) lifecycle.dispose();
+        else {
+          if (select.nextElementSibling !== lifecycle.dropdown) {
+            closeCustomDropdown(lifecycle.dropdown);
+            select.after(lifecycle.dropdown);
+          }
+          lifecycle.refreshAncestors();
+        }
+      });
+    },
   });
 }
 
@@ -180,6 +189,10 @@ function upgradeNativeDropdown(dropdown: HTMLElement) {
 }
 
 function isSelectElementHidden(selectEl: HTMLSelectElement): boolean {
+  if (selectEl.hidden) {
+    return true;
+  }
+
   // 1. Check inline style attribute
   const styleAttr = selectEl.getAttribute("style") || "";
   if (/\bdisplay\s*:\s*none/i.test(styleAttr)) {
@@ -196,36 +209,18 @@ function isSelectElementHidden(selectEl: HTMLSelectElement): boolean {
     return false;
   }
 
-  // 4. Check computed style
+  // 4. Check computed style (if hidden only because an ancestor like an inactive tab is hidden, allow transform)
   try {
     const computedStyle = window.getComputedStyle(selectEl);
     if (computedStyle.display === "none") {
-      // If computed display is none, it might be hidden because of an ancestor (like an inactive tab).
-      // Let's traverse up the parent chain to see if any parent is display: none.
       let parent = selectEl.parentElement;
-      let parentIsHidden = false;
       while (parent) {
-        const parentStyle = window.getComputedStyle(parent);
-        if (parentStyle.display === "none") {
-          parentIsHidden = true;
-          break;
+        if (window.getComputedStyle(parent).display === "none") {
+          return false;
         }
         parent = parent.parentElement;
       }
-
-      if (!parentIsHidden) {
-        // Parent is visible, but the select itself is display: none.
-        return true;
-      }
-
-      // Parent is hidden (e.g. inactive tab). Check if the select itself is hidden by CSS rules.
-      const clone = selectEl.cloneNode(false) as HTMLSelectElement;
-      clone.style.display = ""; // Clear inline display if any
-      document.body.appendChild(clone);
-      const cloneStyle = window.getComputedStyle(clone);
-      const isCloneHidden = cloneStyle.display === "none";
-      document.body.removeChild(clone);
-      return isCloneHidden;
+      return true;
     }
   } catch (_e) {
     return false;
@@ -312,11 +307,32 @@ function closeCustomDropdown(customDropdown: HTMLElement) {
   customDropdown.style.removeProperty("--fluent-dropdown-width");
   customDropdown.style.removeProperty("--fluent-dropdown-max-height");
   customDropdown.closest(".cbi-value-field, .cbi-value")?.classList.remove("cbi-dropdown-open");
-  const listbox = customDropdown.querySelector("ul.dropdown");
-  if (listbox instanceof HTMLElement && typeof listbox.hidePopover === "function" && listbox.matches(":popover-open")) {
-    listbox.hidePopover();
+  syncOpenDropdownCount();
+}
+
+function applyVisuallyHiddenSelectStyles(selectEl: HTMLSelectElement) {
+  selectEl.style.setProperty("position", "absolute", "important");
+  selectEl.style.setProperty("width", "1px", "important");
+  selectEl.style.setProperty("height", "1px", "important");
+  selectEl.style.setProperty("min-width", "0", "important");
+  selectEl.style.setProperty("min-height", "0", "important");
+  selectEl.style.setProperty("padding", "0", "important");
+  selectEl.style.setProperty("margin", "0", "important");
+  selectEl.style.setProperty("border", "0", "important");
+  selectEl.style.setProperty("opacity", "0", "important");
+  selectEl.style.setProperty("overflow", "hidden", "important");
+  selectEl.style.setProperty("pointer-events", "none", "important");
+  selectEl.style.setProperty("clip-path", "inset(50%)", "important");
+}
+
+function restoreSelectStyles(selectEl: HTMLSelectElement, originalStyleAttr: string | null) {
+  if (originalStyleAttr !== null) {
+    selectEl.setAttribute("style", originalStyleAttr);
+  } else {
+    selectEl.removeAttribute("style");
   }
 }
+
 function transformSelect(selectEl: HTMLSelectElement) {
   // Safety checks
   if (selectEl?.tagName !== "SELECT" || !selectEl.isConnected) return;
@@ -325,14 +341,13 @@ function transformSelect(selectEl: HTMLSelectElement) {
   if (selectEl.multiple) return; // Only transform single-select dropdowns
   if (isSelectElementHidden(selectEl)) return;
 
-  // Copy style/classes if applicable (read before hiding to avoid copying our own display: none)
+  // Copy style/classes if applicable (read before hiding to avoid copying our own visually-hidden styles)
   const nativeStyle = selectEl.getAttribute("style");
-  const nativeDisplay = selectEl.style.getPropertyValue("display");
-  const nativeDisplayPriority = selectEl.style.getPropertyPriority("display");
 
-  // Mark native select as transformed and hide it
+  // Mark native select as transformed and visually hide while preserving HTML5 constraint validation focusability
   selectEl.setAttribute("data-fluent-transformed", "true");
-  selectEl.style.setProperty("display", "none", "important");
+  selectEl.setAttribute("tabindex", "-1");
+  applyVisuallyHiddenSelectStyles(selectEl);
 
   // Create custom dropdown DOM structure using TSX
   const previewLi = (<li></li>) as HTMLElement;
@@ -368,7 +383,6 @@ function transformSelect(selectEl: HTMLSelectElement) {
   }
   let items = new Map<HTMLOptionElement, HTMLElement>();
   let active: HTMLOptionElement | null = null;
-  let openFrame = 0;
   let resetTimer = 0;
   let typeahead = "";
   let typeaheadTimer = 0;
@@ -390,11 +404,13 @@ function transformSelect(selectEl: HTMLSelectElement) {
     } else customDropdown.removeAttribute("aria-activedescendant");
   };
   const sync = () => {
+    const hidden = selectEl.hidden || selectEl.style.display === "none";
+    customDropdown.hidden = hidden;
     const disabled = isDisabled();
     customDropdown.toggleAttribute("disabled", disabled);
     customDropdown.setAttribute("aria-disabled", String(disabled));
     customDropdown.setAttribute("aria-required", String(selectEl.required));
-    if (disabled) {
+    if (disabled || hidden) {
       customDropdown.removeAttribute("tabindex");
       closeCustomDropdown(customDropdown);
     } else customDropdown.setAttribute("tabindex", "0");
@@ -558,16 +574,8 @@ function transformSelect(selectEl: HTMLSelectElement) {
       customDropdown.setAttribute("open", "");
       customDropdown.setAttribute("aria-expanded", "true");
       customDropdown.closest(".cbi-value-field, .cbi-value")?.classList.add("cbi-dropdown-open");
+      syncOpenDropdownCount();
       setActive(usable(selectEl.options[selectEl.selectedIndex]) ? selectEl.options[selectEl.selectedIndex] : available()[0] || null);
-      const watchOpen = () => {
-        if (!customDropdown.hasAttribute("open")) {
-          openFrame = 0;
-          return;
-        }
-        sync();
-        openFrame = requestAnimationFrame(watchOpen);
-      };
-      if (!openFrame) openFrame = requestAnimationFrame(watchOpen);
     }
     e.stopPropagation();
   });
@@ -648,8 +656,46 @@ function transformSelect(selectEl: HTMLSelectElement) {
     sync();
     setActive(null);
   };
+  const onInvalid = () => {
+    if (!isDisabled()) {
+      customDropdown.focus();
+    }
+  };
   selectEl.addEventListener("change", syncSelection);
   selectEl.addEventListener("input", syncSelection);
+  selectEl.addEventListener("invalid", onInvalid);
+
+  // Intercept programmatic select.value / select.selectedIndex writes that don't dispatch change
+  const valueDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  const indexDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
+  const ownValueDesc = Object.getOwnPropertyDescriptor(selectEl, "value");
+  const ownIndexDesc = Object.getOwnPropertyDescriptor(selectEl, "selectedIndex");
+
+  if (valueDesc?.set && valueDesc?.get && !ownValueDesc) {
+    Object.defineProperty(selectEl, "value", {
+      configurable: true,
+      get() {
+        return valueDesc.get?.call(this);
+      },
+      set(val: string) {
+        valueDesc.set?.call(this, val);
+        sync();
+      },
+    });
+  }
+  if (indexDesc?.set && indexDesc?.get && !ownIndexDesc) {
+    Object.defineProperty(selectEl, "selectedIndex", {
+      configurable: true,
+      get() {
+        return indexDesc.get?.call(this);
+      },
+      set(val: number) {
+        indexDesc.set?.call(this, val);
+        sync();
+      },
+    });
+  }
+
   customDropdown.addEventListener("focus", () => {
     refreshAncestors();
     rebuildOptions();
@@ -664,7 +710,7 @@ function transformSelect(selectEl: HTMLSelectElement) {
     subtree: true,
     characterData: true,
     attributes: true,
-    attributeFilter: ["disabled", "hidden", "label", "selected", "value", "required", "aria-label", "aria-labelledby", "id", "form"],
+    attributeFilter: ["disabled", "hidden", "style", "label", "selected", "value", "required", "aria-label", "aria-labelledby", "id", "form"],
   });
   refreshAncestors();
 
@@ -673,7 +719,6 @@ function transformSelect(selectEl: HTMLSelectElement) {
     refreshAncestors,
     dispose: () => {
       closeCustomDropdown(customDropdown);
-      if (openFrame) cancelAnimationFrame(openFrame);
       window.clearTimeout(resetTimer);
       window.clearTimeout(typeaheadTimer);
       optionObserver.disconnect();
@@ -684,10 +729,13 @@ function transformSelect(selectEl: HTMLSelectElement) {
       });
       selectEl.removeEventListener("change", syncSelection);
       selectEl.removeEventListener("input", syncSelection);
+      selectEl.removeEventListener("invalid", onInvalid);
+      if (!ownValueDesc) Reflect.deleteProperty(selectEl, "value");
+      if (!ownIndexDesc) Reflect.deleteProperty(selectEl, "selectedIndex");
       customDropdown.remove();
       selectEl.removeAttribute("data-fluent-transformed");
-      if (nativeDisplay) selectEl.style.setProperty("display", nativeDisplay, nativeDisplayPriority);
-      else selectEl.style.removeProperty("display");
+      selectEl.removeAttribute("tabindex");
+      restoreSelectStyles(selectEl, nativeStyle);
       selectLifecycles.delete(selectEl);
     },
   });
