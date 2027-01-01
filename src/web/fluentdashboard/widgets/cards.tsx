@@ -75,6 +75,11 @@ const callSystemBoard = rpc.declare<unknown>({ object: "system", method: "board"
 const callSystemInfo = rpc.declare<unknown>({ object: "system", method: "info" });
 const callLuciVersion = rpc.declare<unknown>({ object: "luci", method: "getVersion" });
 const callDHCPLeases = rpc.declare<unknown>({ object: "luci-rpc", method: "getDHCPLeases", expect: { "": {} } });
+const callNetworkDevices = rpc.declare<Record<string, { up?: boolean; stats?: { rx_bytes?: number; tx_bytes?: number } }>>({
+  object: "luci-rpc",
+  method: "getNetworkDevices",
+  expect: { "": {} },
+});
 const callDashboardMetrics = rpc.declare<unknown>({ object: "luci.fluentdashboard", method: "metrics" });
 const callMountPoints = rpc.declare<unknown>({ object: "luci", method: "getMountPoints", expect: { result: [] } });
 
@@ -228,12 +233,39 @@ export function registerSources(data: DataService): void {
     }
     await cacheFlight;
   };
+  let cachedInterfaces: NetworkRow[] | null = null;
+  let interfacesMetaTime = 0;
   data.register({
     key: "network.interfaces",
     interval: 3000,
     load: async () => {
+      const now = Date.now();
+      // Refresh full interface metadata (addresses, protocols, gateways) every 15s;
+      // on intermediate 3s ticks, fetch only lightweight device byte counters.
+      if (cachedInterfaces && now - interfacesMetaTime < 15000) {
+        try {
+          const devices = await callNetworkDevices();
+          if (devices && typeof devices === "object" && Object.keys(devices).length > 0) {
+            cachedInterfaces = cachedInterfaces.map((row) => {
+              const dev = row.device ? devices[row.device] : undefined;
+              if (!dev?.stats) return row;
+              return {
+                ...row,
+                rx: asNumber(dev.stats.rx_bytes),
+                tx: asNumber(dev.stats.tx_bytes),
+              };
+            });
+            return cachedInterfaces;
+          }
+        } catch {
+          // Fall back to full network refresh when getNetworkDevices is unavailable
+        }
+      }
+
       await fresh();
-      return (await network.getNetworks()).filter((n) => n.getName() !== "loopback").map((n) => summarizeNetwork(n));
+      cachedInterfaces = (await network.getNetworks()).filter((n) => n.getName() !== "loopback").map((n) => summarizeNetwork(n));
+      interfacesMetaTime = Date.now();
+      return cachedInterfaces;
     },
   });
   data.register({

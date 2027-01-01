@@ -5,7 +5,7 @@
 			"ubus": {
 				"iwinfo": [ "assoclist" ],
 				"luci": [ "getVersion", "getMountPoints" ],
-				"luci-rpc": [ "getDHCPLeases" ],
+				"luci-rpc": [ "getDHCPLeases", "getNetworkDevices" ],
 				"luci.fluentdashboard": [ "load", "metrics" ],
 				"system": [ "board", "info" ]
 			}

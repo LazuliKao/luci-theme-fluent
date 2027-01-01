@@ -38,7 +38,7 @@ export class Scheduler {
   private entries = new Map<string, Entry>();
   private queue = new Set<Entry>();
   private timer?: ReturnType<typeof setTimeout>;
-  private tickTimer?: ReturnType<typeof setInterval>;
+  private tickTimer?: ReturnType<typeof setTimeout>;
   private paused = false;
   private disposed = false;
   constructor(
@@ -60,13 +60,10 @@ export class Scheduler {
     entry.listeners.add(callback);
     callback({ ...entry.state });
     if (!this.paused && this.now() >= entry.due) void this.request(key);
-    if (!this.tickTimer) this.tickTimer = setInterval(() => this.tick(), 250);
+    this.scheduleNextTick();
     return () => {
       entry.listeners.delete(callback);
-      if (![...this.entries.values()].some((e) => e.listeners.size)) {
-        clearInterval(this.tickTimer);
-        this.tickTimer = undefined;
-      }
+      this.scheduleNextTick();
     };
   }
   request(key: string): Promise<SourceState> {
@@ -87,10 +84,14 @@ export class Scheduler {
   setPaused(paused: boolean): void {
     this.paused = paused;
     if (!paused) this.tick();
+    else this.scheduleNextTick();
   }
   tick(): void {
+    clearTimeout(this.tickTimer);
+    this.tickTimer = undefined;
     if (this.paused || this.disposed) return;
     for (const entry of this.entries.values()) if (entry.listeners.size && !entry.flight && this.now() >= entry.due) void this.request(entry.source.key);
+    this.scheduleNextTick();
   }
   async flush(): Promise<void> {
     clearTimeout(this.timer);
@@ -125,11 +126,13 @@ export class Scheduler {
       complete?.({ ...entry.state });
       this.notify(entry);
     });
+    this.scheduleNextTick();
   }
   destroy(): void {
     this.disposed = true;
     clearTimeout(this.timer);
-    clearInterval(this.tickTimer);
+    clearTimeout(this.tickTimer);
+    this.tickTimer = undefined;
     this.queue.clear();
     for (const entry of this.entries.values()) {
       entry.listeners.clear();
@@ -137,6 +140,20 @@ export class Scheduler {
       entry.complete = undefined;
       entry.flight = undefined;
     }
+  }
+  private scheduleNextTick(): void {
+    clearTimeout(this.tickTimer);
+    this.tickTimer = undefined;
+    if (this.paused || this.disposed) return;
+    let nextDue = Number.POSITIVE_INFINITY;
+    for (const entry of this.entries.values()) {
+      if (entry.listeners.size && !entry.flight && entry.due < nextDue) {
+        nextDue = entry.due;
+      }
+    }
+    if (!Number.isFinite(nextDue)) return;
+    const delay = Math.max(50, nextDue - this.now());
+    this.tickTimer = setTimeout(() => this.tick(), delay);
   }
   private entry(key: string): Entry {
     const entry = this.entries.get(key);

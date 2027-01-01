@@ -93,11 +93,11 @@ function save_document(args) {
 		require_value(uci.load('fluentdashboard'), 'Cannot load staged config');
 		require_value(uci.set('fluentdashboard', 'global', 'layout', sprintf('%J', doc)) && uci.set('fluentdashboard', 'global', 'revision', sprintf('%d', doc.revision)) && uci.set('fluentdashboard', 'global', 'schema_version', '1'), 'Cannot set config');
 		require_value(uci.commit('fluentdashboard'), 'Cannot commit config');
-		require_value(writefile(staging + '/previous', old) == length(old) && rename(staging + '/previous', config + '.previous'), 'Cannot preserve previous config');
+		require_value(writefile('/tmp/fluentdashboard.previous.tmp', old) == length(old) && rename('/tmp/fluentdashboard.previous.tmp', '/tmp/fluentdashboard.previous'), 'Cannot preserve previous config');
 		require_value(rename(staging + '/fluentdashboard', config), 'Cannot publish config');
 		result = { document: doc, revision: doc.revision };
 	} catch (error) { result = { error: 'storage', message: `${error}` }; }
-	unlink(staging + '/fluentdashboard'); unlink(staging + '/previous'); rmdir(staging);
+	unlink(staging + '/fluentdashboard'); unlink('/tmp/fluentdashboard.previous.tmp'); rmdir(staging);
 	return result;
 }
 
@@ -122,8 +122,8 @@ function collect_metrics() {
 		if (!stat(p + '/device') && !stat(p + '/dsa') && !match(dev, /^(eth|lan|wan)[0-9]+$/)) continue;
 		let oper = trim(readfile(p + '/operstate') || 'unknown');
 		let carrier = trim(readfile(p + '/carrier') || '0') == '1' || oper == 'up';
-		let spd = int(trim(readfile(p + '/speed') || '0'));
-		let dup = trim(readfile(p + '/duplex') || '');
+		let spd = carrier ? int(trim(readfile(p + '/speed') || '0')) : 0;
+		let dup = carrier ? trim(readfile(p + '/duplex') || '') : '';
 		push(ports, { device: dev, operstate: oper, carrier, speed: (type(spd) == 'int' && spd > 0) ? spd : null, duplex: dup });
 	}
 	return { temperatures, conntrack: { count: ct_count, max: ct_max }, ports };
