@@ -1,4 +1,7 @@
 import { applyInlineGeometryToStyle, getEffectiveDocumentDirection, getInlinePadding, getRectInlineStart, getViewportInlineSize, type InlineGeometry } from "./direction";
+import { observeDomMutations } from "./dom-observer";
+
+let themeFeaturesInitialized = false;
 
 /**
  * Fluent Theme Features Initialization Module
@@ -7,7 +10,8 @@ import { applyInlineGeometryToStyle, getEffectiveDocumentDirection, getInlinePad
  */
 export function setupThemeFeatures() {
   const body = document.body;
-  if (!body) return;
+  if (!body || themeFeaturesInitialized) return;
+  themeFeaturesInitialized = true;
   const ui = L.ui;
 
   // ============================================================
@@ -15,19 +19,21 @@ export function setupThemeFeatures() {
   // ============================================================
   // This LuCI compatibility hook is private, so keep its extra member local.
   type DropdownConstructorWithScrollParent = typeof LuCI.ui.Dropdown & {
-    prototype: LuCI.ui.Dropdown & { getScrollParent: (element: HTMLElement) => Element };
+    prototype: LuCI.ui.Dropdown & { getScrollParent?: (element: HTMLElement) => Element };
   };
   const DropdownClass = ui.Dropdown as DropdownConstructorWithScrollParent | undefined;
   if (DropdownClass) {
-    DropdownClass.prototype.getScrollParent = (element: HTMLElement) => {
+    const origGetScrollParent = typeof DropdownClass.prototype.getScrollParent === "function" ? DropdownClass.prototype.getScrollParent : null;
+    DropdownClass.prototype.getScrollParent = function (element: HTMLElement) {
+      const insideModal = Boolean(element.closest(".modal"));
       let parent: HTMLElement | null = element.parentElement;
       while (parent) {
-        // Skip tab containers, sections, or elements with too small height that are not the actual scrollable modal body
+        // Skip tab containers, sections, or small nested wrappers inside modals that are not the actual scrollable modal body
         if (
           parent.classList.contains("cbi-tabcontainer") ||
           parent.id?.startsWith("container.") ||
           parent.classList.contains("cbi-section") ||
-          (parent.clientHeight < 250 && !parent.classList.contains("modal"))
+          (insideModal && parent.clientHeight < 250 && !parent.classList.contains("modal") && !parent.classList.contains("modal-content-wrap"))
         ) {
           parent = parent.parentElement;
           continue;
@@ -39,6 +45,13 @@ export function setupThemeFeatures() {
         }
 
         parent = parent.parentElement;
+      }
+      if (origGetScrollParent) {
+        try {
+          return origGetScrollParent.call(this, element);
+        } catch {
+          // Fall back to scrollingElement when upstream signature diverges
+        }
       }
       return document.scrollingElement || document.documentElement;
     };
@@ -220,7 +233,20 @@ export function setupThemeFeatures() {
     }
   }
 
+  const trackedTabObservers = new Map<HTMLElement, { mutation: MutationObserver; intersection?: IntersectionObserver }>();
+
+  function cleanupDetachedTabObservers() {
+    for (const [ul, observers] of trackedTabObservers) {
+      if (!ul.isConnected) {
+        observers.mutation.disconnect();
+        observers.intersection?.disconnect();
+        trackedTabObservers.delete(ul);
+      }
+    }
+  }
+
   function initTabs() {
+    cleanupDetachedTabObservers();
     const tabLists = document.querySelectorAll("ul.cbi-tabmenu, ul.tabs");
     tabLists.forEach((node) => {
       const ul = node as HTMLElement;
@@ -297,12 +323,17 @@ export function setupThemeFeatures() {
       }
 
       const observer = new MutationObserver(() => {
+        if (!ul.isConnected) {
+          cleanupDetachedTabObservers();
+          return;
+        }
         updateSlider(ul);
       });
       observer.observe(ul, { attributes: true, subtree: true, attributeFilter: ["class"] });
 
+      let visibilityObserver: IntersectionObserver | undefined;
       try {
-        const visibilityObserver = new IntersectionObserver(
+        visibilityObserver = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
               if (entry.isIntersecting) {
@@ -316,6 +347,8 @@ export function setupThemeFeatures() {
       } catch (e) {
         console.warn("Fluent theme: IntersectionObserver not supported", e);
       }
+
+      trackedTabObservers.set(ul, { mutation: observer, intersection: visibilityObserver });
     });
   }
 
@@ -440,14 +473,37 @@ export function setupThemeFeatures() {
     });
   }
 
-  // Initialize tabs, modals & observe changes
+  // Initialize tabs, modals & observe changes via shared coalesced dispatcher
   initTabs();
   initModals();
-  const bodyObserver = new MutationObserver(() => {
-    initTabs();
-    initModals();
+  let layoutSyncFrame = 0;
+  const scheduleLayoutSync = () => {
+    if (layoutSyncFrame) return;
+    layoutSyncFrame = requestAnimationFrame(() => {
+      layoutSyncFrame = 0;
+      initTabs();
+      initModals();
+    });
+  };
+
+  observeDomMutations({
+    onAdded: (added) => {
+      for (const el of added) {
+        if (el.id === "modal_overlay" || el.closest("#modal_overlay") || el.matches("ul.cbi-tabmenu, ul.tabs") || el.querySelector("ul.cbi-tabmenu, ul.tabs, #modal_overlay .modal")) {
+          scheduleLayoutSync();
+          return;
+        }
+      }
+    },
+    onRemoved: (removed) => {
+      for (const el of removed) {
+        if (el.matches("ul.cbi-tabmenu, ul.tabs") || el.querySelector("ul.cbi-tabmenu, ul.tabs")) {
+          cleanupDetachedTabObservers();
+          return;
+        }
+      }
+    },
   });
-  bodyObserver.observe(body, { childList: true, subtree: true });
 
   window.addEventListener("resize", () => {
     document.querySelectorAll("ul.cbi-tabmenu, ul.tabs").forEach((node) => {
@@ -459,20 +515,26 @@ export function setupThemeFeatures() {
   // 4. TOP LOADING BAR BEHAVIOR
   // ============================================================
   const loadingBarEnabled = body.getAttribute("data-loading-bar") === "1";
-  if (loadingBarEnabled) {
+  const loader = loadingBarEnabled ? document.getElementById("fluent-top-loading") : null;
+  if (loadingBarEnabled && loader) {
     let isUnloading = false;
-    const loader = document.getElementById("fluent-top-loading");
+    let unloadResetTimer = 0;
 
     const hideLoading = () => {
-      if (loader && !isUnloading) {
+      if (!isUnloading) {
         loader.classList.add("loaded");
       }
     };
 
     const showLoading = () => {
-      if (loader) {
-        loader.classList.remove("loaded");
-      }
+      loader.classList.remove("loaded");
+    };
+
+    const resetUnloading = () => {
+      isUnloading = false;
+      window.clearTimeout(unloadResetTimer);
+      unloadResetTimer = 0;
+      hideLoading();
     };
 
     if (document.readyState === "interactive" || document.readyState === "complete") {
@@ -482,18 +544,23 @@ export function setupThemeFeatures() {
     }
 
     window.addEventListener("load", hideLoading);
+    window.addEventListener("pageshow", resetUnloading);
     window.addEventListener("beforeunload", () => {
       isUnloading = true;
       showLoading();
+      // Recover if the user cancels a browser "Leave site?" prompt
+      window.clearTimeout(unloadResetTimer);
+      unloadResetTimer = window.setTimeout(resetUnloading, 4000);
     });
 
     document.addEventListener("click", (e) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (!target) return;
       const a = target.closest("a");
       if (a) {
         const href = a.getAttribute("href");
-        if (href && !href.startsWith("#") && !href.startsWith("javascript:") && !a.getAttribute("target")) {
+        if (href && !href.startsWith("#") && !href.startsWith("javascript:") && !a.getAttribute("target") && !a.hasAttribute("download")) {
           if (a.hostname === location.hostname) {
             showLoading();
           }
@@ -511,21 +578,28 @@ export function setupThemeFeatures() {
       }
     });
 
-    const ajaxObserver = new MutationObserver(() => {
-      const hasSpinner = Array.from(document.querySelectorAll(".spinning, .loading, #view > .spinning")).some((node) => {
-        const element = node as HTMLElement;
-        const style = window.getComputedStyle(element);
-        const isVisible = element.getClientRects().length > 0 && style.display !== "none" && style.visibility !== "hidden";
-        return isVisible && !element.closest(".btn");
-      });
+    let spinnerCheckFrame = 0;
+    const checkSpinners = () => {
+      if (spinnerCheckFrame) return;
+      spinnerCheckFrame = requestAnimationFrame(() => {
+        spinnerCheckFrame = 0;
+        const hasSpinner = Array.from(document.querySelectorAll(".spinning, .loading, #view > .spinning")).some((node) => {
+          const element = node as HTMLElement;
+          if (element.closest(".btn")) return false;
+          if (element.getClientRects().length === 0) return false;
+          const style = window.getComputedStyle(element);
+          return style.display !== "none" && style.visibility !== "hidden";
+        });
 
-      if (hasSpinner) {
-        showLoading();
-      } else {
-        hideLoading();
-      }
-    });
-    ajaxObserver.observe(document.documentElement, { childList: true, subtree: true });
+        if (hasSpinner) {
+          showLoading();
+        } else {
+          hideLoading();
+        }
+      });
+    };
+
+    observeDomMutations({ onAny: checkSpinners });
   }
 
   // ============================================================
@@ -699,9 +773,19 @@ export function setupThemeFeatures() {
   // Initialize sidebar sliders
   initSidebarSliders();
 
-  // Watch for dynamic rendering of menu in LuCI
-  const sidebarObserver = new MutationObserver(() => initSidebarSliders());
-  sidebarObserver.observe(body, { childList: true, subtree: true });
+  // Watch only #mainmenu instead of the entire document.body
+  const sidebarEl = document.getElementById("mainmenu");
+  if (sidebarEl) {
+    let sidebarFrame = 0;
+    const sidebarObserver = new MutationObserver(() => {
+      if (sidebarFrame) return;
+      sidebarFrame = requestAnimationFrame(() => {
+        sidebarFrame = 0;
+        initSidebarSliders();
+      });
+    });
+    sidebarObserver.observe(sidebarEl, { childList: true, subtree: true });
+  }
 
   // Listen to menu expand/collapse events to update the parent slider
   document.addEventListener("fluent-menu-expand", () => {

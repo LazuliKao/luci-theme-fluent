@@ -1,8 +1,14 @@
+import { observeDomMutations } from "./dom-observer";
+
 /**
  * Advanced MAC Selector Component for OpenWrt LuCI
  * Renders a square edit button next to MAC inputs.
  * Opens an independent stacked modal overlay over existing forms.
  */
+
+let macModalCounter = 0;
+let macSelectorInitialized = false;
+const MAC_ADDRESS_RE = /^([0-9A-Fa-f]{2}([:-])){5}[0-9A-Fa-f]{2}$/;
 
 interface VendorItem {
   name: string;
@@ -82,11 +88,15 @@ function updateInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function openMacOverlayModal(targetInput: HTMLInputElement) {
+function openMacOverlayModal(targetInput: HTMLInputElement, triggerButton?: HTMLElement) {
+  if (targetInput.disabled || targetInput.readOnly) return;
+
   const currentVal = targetInput.value.trim() || targetInput.placeholder || "00:00:00:00:00:00";
   const matchedVendorPrefix = inferVendorPrefixFromMac(currentVal);
-  const modalInputId = "fluent-mac-overlay-input";
-  const vendorSelectId = "fluent-mac-overlay-vendor-select";
+  const modalId = ++macModalCounter;
+  const modalInputId = `fluent-mac-overlay-input-${modalId}`;
+  const vendorSelectId = `fluent-mac-overlay-vendor-select-${modalId}`;
+  const modalTitleId = `fluent-mac-overlay-title-${modalId}`;
 
   // 1. Modal Input Preview Box
   const modalInput = (<input id={modalInputId} type="text" class="cbi-input-text fluent-mac-modal-input" value={currentVal} placeholder="00:00:00:00:00:00" />) as HTMLInputElement;
@@ -144,10 +154,10 @@ function openMacOverlayModal(targetInput: HTMLInputElement) {
   const closeBtn = (<button type="button" class="fluent-mac-overlay-close" title={_("Close")}></button>) as HTMLButtonElement;
 
   const backdrop = (
-    <div class="fluent-mac-overlay-backdrop">
+    <div class="fluent-mac-overlay-backdrop" role="dialog" aria-modal="true" aria-labelledby={modalTitleId}>
       <div class="fluent-mac-overlay-card">
         <div class="fluent-mac-overlay-header">
-          <h3>{_("Advanced MAC Selector")}</h3>
+          <h3 id={modalTitleId}>{_("Advanced MAC Selector")}</h3>
           {closeBtn}
         </div>
 
@@ -178,9 +188,24 @@ function openMacOverlayModal(targetInput: HTMLInputElement) {
     </div>
   ) as HTMLElement;
 
-  const closeOverlay = () => {
-    backdrop.remove();
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      closeOverlay();
+    }
   };
+
+  const closeOverlay = () => {
+    document.removeEventListener("keydown", onKeyDown);
+    backdrop.remove();
+    triggerButton?.focus();
+  };
+
+  document.addEventListener("keydown", onKeyDown);
+
+  modalInput.addEventListener("input", () => {
+    modalInput.classList.remove("cbi-input-invalid");
+  });
 
   closeBtn.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -194,10 +219,17 @@ function openMacOverlayModal(targetInput: HTMLInputElement) {
 
   confirmBtn.addEventListener("click", (e) => {
     e.stopPropagation();
-    const finalMac = modalInput.value.trim();
-    if (finalMac) {
-      updateInputValue(targetInput, finalMac);
+    if (targetInput.disabled || targetInput.readOnly) {
+      closeOverlay();
+      return;
     }
+    const finalMac = modalInput.value.trim();
+    if (!MAC_ADDRESS_RE.test(finalMac)) {
+      modalInput.classList.add("cbi-input-invalid");
+      modalInput.focus();
+      return;
+    }
+    updateInputValue(targetInput, finalMac.replace(/-/g, ":").toUpperCase());
     closeOverlay();
   });
 
@@ -209,18 +241,21 @@ function openMacOverlayModal(targetInput: HTMLInputElement) {
   });
 
   document.body.appendChild(backdrop);
+  modalInput.focus();
 }
 
 function enhanceMacInput(input: HTMLInputElement) {
   if (input.dataset.fluentMacInit === "true") return;
+  if (input.type === "hidden" || input.readOnly) return;
   input.dataset.fluentMacInit = "true";
 
   const parent = input.parentElement;
   if (!parent) return;
 
-  // Ensure input is wrapped in a .cbi-input-group.fluent-mac-selector-group
+  // Ensure input is wrapped in a .cbi-input-group.fluent-mac-selector-group without nesting groups
   let groupWrapper: HTMLElement;
-  if (parent.classList.contains("fluent-mac-selector-group")) {
+  if (parent.classList.contains("fluent-mac-selector-group") || parent.classList.contains("cbi-input-group")) {
+    parent.classList.add("fluent-mac-selector-group");
     groupWrapper = parent;
   } else {
     groupWrapper = (<div class="cbi-input-group fluent-mac-selector-group"></div>) as HTMLElement;
@@ -229,45 +264,47 @@ function enhanceMacInput(input: HTMLInputElement) {
   }
 
   // Create square edit button (Uses SCSS mask icon for edit)
-  const editBtn = (<button type="button" class="cbi-button cbi-button-action fluent-mac-edit-btn" title={_("Advanced MAC Selector")}></button>) as HTMLButtonElement;
+  const editBtn = (
+    <button type="button" class="cbi-button cbi-button-action fluent-mac-edit-btn" title={_("Advanced MAC Selector")} aria-label={_("Advanced MAC Selector")}></button>
+  ) as HTMLButtonElement;
+  editBtn.disabled = input.disabled || input.readOnly;
 
   editBtn.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
-    openMacOverlayModal(input);
+    if (input.disabled || input.readOnly) {
+      editBtn.disabled = true;
+      return;
+    }
+    openMacOverlayModal(input, editBtn);
   });
 
   groupWrapper.appendChild(editBtn);
 }
 
 export function setupMacSelector() {
+  if (macSelectorInitialized) return;
+  macSelectorInitialized = true;
+
   // 1. Initial scan for inputs ending with .macaddr
   const macInputs = document.querySelectorAll<HTMLInputElement>('input[id$=".macaddr"]');
   macInputs.forEach((input) => {
     enhanceMacInput(input);
   });
 
-  // 2. Observer for dynamic MAC inputs (e.g. CBI dynamic lists, modal forms)
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      mutation.addedNodes.forEach((node) => {
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const el = node as HTMLElement;
-          if (el.tagName === "INPUT" && el.id && el.id.endsWith(".macaddr")) {
-            enhanceMacInput(el as HTMLInputElement);
-          } else {
-            const innerInputs = el.querySelectorAll<HTMLInputElement>('input[id$=".macaddr"]');
-            innerInputs.forEach((input) => {
-              enhanceMacInput(input);
-            });
-          }
+  // 2. Shared observer for dynamic MAC inputs (e.g. CBI dynamic lists, modal forms)
+  observeDomMutations({
+    onAdded: (added) => {
+      for (const el of added) {
+        if (!el.isConnected) continue;
+        if (el.tagName === "INPUT" && el.id && el.id.endsWith(".macaddr")) {
+          enhanceMacInput(el as HTMLInputElement);
+        } else {
+          el.querySelectorAll<HTMLInputElement>('input[id$=".macaddr"]').forEach((input) => {
+            enhanceMacInput(input);
+          });
         }
-      });
-    });
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
+      }
+    },
   });
 }
