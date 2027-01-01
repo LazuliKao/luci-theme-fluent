@@ -1,4 +1,7 @@
+import { observeDomMutations } from "./dom-observer";
+
 const TABLE_SELECTOR = "table.table, table.cbi-section-table, div.table, div.cbi-section-table";
+let tableWrappersInitialized = false;
 
 function wrapTable(table: HTMLElement): void {
   const parent = table.parentElement;
@@ -23,25 +26,41 @@ function wrapTables(root: ParentNode): void {
   });
 }
 
+function cleanupEmptyWrappers(): void {
+  document.querySelectorAll<HTMLElement>(".table-wrapper").forEach((wrapper) => {
+    if (wrapper.childElementCount === 0 && wrapper.textContent?.trim() === "") {
+      wrapper.remove();
+    }
+  });
+}
+
 export function setupTableWrappers(): void {
-  if (!document.body) {
+  if (!document.body || tableWrappersInitialized) {
     return;
   }
+  tableWrappersInitialized = true;
 
   wrapTables(document);
 
-  const observer = new MutationObserver((mutations) => {
-    mutations.forEach((mutation) => {
-      mutation.addedNodes.forEach((node) => {
-        if (node instanceof Element) {
-          wrapTables(node);
+  observeDomMutations({
+    onAdded: (added) => {
+      for (const el of added) {
+        if (el.isConnected) {
+          wrapTables(el);
         }
-      });
-    });
-  });
-
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
+      }
+    },
+    onRemoved: (removed) => {
+      let sawTable = false;
+      for (const el of removed) {
+        if ((el instanceof HTMLElement && el.matches(TABLE_SELECTOR)) || el.querySelector(TABLE_SELECTOR)) {
+          sawTable = true;
+          break;
+        }
+      }
+      if (sawTable) {
+        cleanupEmptyWrappers();
+      }
+    },
   });
 }

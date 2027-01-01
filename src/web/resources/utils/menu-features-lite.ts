@@ -4,7 +4,8 @@ import { setupThemeFeatures } from "./theme-features-lite";
 
 export const setupMenuStartup = (): void => {};
 
-export const setupMenuFeatures = (_presentation?: MenuPresentation): void => {
+export const setupMenuFeatures = (presentation?: MenuPresentation): void => {
+  if (presentation) return;
   setupTableWrappers();
   setupThemeFeatures();
 };
