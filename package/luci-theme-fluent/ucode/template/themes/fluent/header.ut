@@ -6,13 +6,19 @@
 #}
 
 {%
-  import { access } from 'fs';
+  import { access, stat } from 'fs';
   import { cursor } from 'uci';
   import { getuid, getspnam } from 'luci.core';
   import { srand } from 'math';
 
   //send as HTML5
   http.prepare_content('text/html; charset=UTF-8');
+
+  if (!ctx.authsession) {
+    include("themes/fluent/out_header_login");
+    include("themes/fluent/sysauth");
+    ctx._fluent_login_shown = true;
+  } else {
 
   srand(+substr(reverse(time() + ""), 0, 8));
 
@@ -24,42 +30,52 @@
   let cfg = cursor();
   let defaults = {};
   include('themes/fluent/defaults', { defaults });
-  let mode = defaults.mode;
-  let primary = defaults.primary;
-  let dark_primary = defaults.dark_primary;
-  let blur_radius = defaults.blur;
-  let blur_radius_dark = defaults.blur_dark;
-  let blur_opacity = defaults.transparency;
-  let blur_opacity_dark = defaults.transparency_dark;
-  let font_weight = defaults.font_weight;
-  let font_size = defaults.font_size;
-  let progressbar_font = defaults.progressbar_font;
-  let dark_progressbar_font = defaults.dark_progressbar_font;
-  let main_left_font_color = '#69758c';
-  let bar_color = primary;
-  let sidebar_width = defaults.sidebar_width;
-  let header_height = defaults.header_height;
-  let border_radius = defaults.border_radius;
-  let card_shadow = defaults.card_shadow;
-  let control_height = defaults.control_height;
-  let transition_speed = defaults.transition_speed;
-  let custom_css = defaults.custom_css;
-  let custom_select = defaults.custom_select;
-  let view_transition = defaults.view_transition;
-  let tab_animation = defaults.tab_animation;
-  let prefers_reduced_motion = defaults.prefers_reduced_motion;
-  let loading_bar = defaults.loading_bar;
-  let sticky_action_bar = defaults.sticky_action_bar;
-  let page_bg = defaults.page_bg;
-  let card_bg = defaults.card_bg;
-  let sidebar_bg = defaults.sidebar_bg;
-  let dark_page_bg = defaults.dark_page_bg;
-  let dark_card_bg = defaults.dark_card_bg;
-  let dark_sidebar_bg = defaults.dark_sidebar_bg;
-  let progressbar_text_position = defaults.progressbar_text_position;
-  let menu_layout = defaults.menu_layout || null;
+
+  let global_cfg = {};
+  if (access('/etc/config/fluent')) {
+    cfg.foreach('fluent', 'global', (s) => {
+      global_cfg = s;
+      return false;
+    });
+  }
+
+  let mode = global_cfg.mode || defaults.mode;
+  let primary = global_cfg.primary || defaults.primary;
+  let dark_primary = global_cfg.dark_primary || defaults.dark_primary;
+  let blur_radius = global_cfg.blur || defaults.blur;
+  let blur_radius_dark = global_cfg.blur_dark || defaults.blur_dark;
+  let blur_opacity = global_cfg.transparency || defaults.transparency;
+  let blur_opacity_dark = global_cfg.transparency_dark || defaults.transparency_dark;
+  let font_weight = global_cfg.font_weight || defaults.font_weight;
+  let font_size = global_cfg.font_size || defaults.font_size;
+  let progressbar_font = global_cfg.progressbar_font || defaults.progressbar_font;
+  let dark_progressbar_font = global_cfg.dark_progressbar_font || defaults.dark_progressbar_font;
+  let main_left_font_color = font_weight === 'normal' ? '#5f6368' : '#69758c';
+  let bar_color = mode === 'dark' ? dark_primary : primary;
+  let sidebar_width = global_cfg.sidebar_width || defaults.sidebar_width;
+  let header_height = global_cfg.header_height || defaults.header_height;
+  let border_radius = global_cfg.border_radius || defaults.border_radius;
+  let card_shadow = global_cfg.card_shadow || defaults.card_shadow;
+  let control_height = global_cfg.control_height || defaults.control_height;
+  let transition_speed = global_cfg.transition_speed || defaults.transition_speed;
+  let custom_css = global_cfg.custom_css || defaults.custom_css;
+  let custom_select = global_cfg.custom_select || defaults.custom_select;
+  let view_transition = global_cfg.view_transition || defaults.view_transition;
+  let tab_animation = global_cfg.tab_animation || defaults.tab_animation;
+  let prefers_reduced_motion = global_cfg.prefers_reduced_motion || defaults.prefers_reduced_motion;
+  let loading_bar = global_cfg.loading_bar || defaults.loading_bar;
+  let sticky_action_bar = global_cfg.sticky_action_bar || defaults.sticky_action_bar;
+  let uci_changes_preview = global_cfg.uci_changes_preview || defaults.uci_changes_preview;
+  let page_bg = global_cfg.page_bg || defaults.page_bg;
+  let card_bg = global_cfg.card_bg || defaults.card_bg;
+  let sidebar_bg = global_cfg.sidebar_bg || defaults.sidebar_bg;
+  let dark_page_bg = global_cfg.dark_page_bg || defaults.dark_page_bg;
+  let dark_card_bg = global_cfg.dark_card_bg || defaults.dark_card_bg;
+  let dark_sidebar_bg = global_cfg.dark_sidebar_bg || defaults.dark_sidebar_bg;
+  let progressbar_text_position = global_cfg.progressbar_text_position || defaults.progressbar_text_position;
+  let menu_layout = global_cfg.menu_layout || defaults.menu_layout || null;
   let direction = {};
-  include('themes/fluent/direction', { cfg, defaults, direction });
+  include('themes/fluent/direction', { cfg, defaults, direction, global_cfg });
 
   // Transition speed mapping
   let transition_map = {
@@ -77,50 +93,17 @@
     'large': 'var(--fluent-shadow-lg)'
   };
 
-  if (access('/etc/config/fluent')) {
-    mode = cfg.get_first('fluent', 'global', 'mode') || mode;
-    primary = cfg.get_first('fluent', 'global', 'primary') || primary;
-    dark_primary = cfg.get_first('fluent', 'global', 'dark_primary') || dark_primary;
-    font_weight = cfg.get_first('fluent', 'global', 'font_weight') || font_weight;
-    font_size = cfg.get_first('fluent', 'global', 'font_size') || font_size;
-    blur_radius = cfg.get_first('fluent', 'global', 'blur') || blur_radius;
-    blur_radius_dark = cfg.get_first('fluent', 'global', 'blur_dark') || blur_radius_dark;
-    blur_opacity = cfg.get_first('fluent', 'global', 'transparency') || blur_opacity;
-    blur_opacity_dark = cfg.get_first('fluent', 'global', 'transparency_dark') || blur_opacity_dark;
-    progressbar_font = cfg.get_first('fluent', 'global', 'progressbar_font') || progressbar_font;
-    dark_progressbar_font = cfg.get_first('fluent', 'global', 'dark_progressbar_font') || dark_progressbar_font;
-    sidebar_width = cfg.get_first('fluent', 'global', 'sidebar_width') || sidebar_width;
-    header_height = cfg.get_first('fluent', 'global', 'header_height') || header_height;
-    border_radius = cfg.get_first('fluent', 'global', 'border_radius') || border_radius;
-    card_shadow = cfg.get_first('fluent', 'global', 'card_shadow') || card_shadow;
-    control_height = cfg.get_first('fluent', 'global', 'control_height') || control_height;
-    transition_speed = cfg.get_first('fluent', 'global', 'transition_speed') || transition_speed;
-    custom_css = cfg.get_first('fluent', 'global', 'custom_css') || custom_css;
-    page_bg = cfg.get_first('fluent', 'global', 'page_bg') || page_bg;
-    card_bg = cfg.get_first('fluent', 'global', 'card_bg') || card_bg;
-    sidebar_bg = cfg.get_first('fluent', 'global', 'sidebar_bg') || sidebar_bg;
-    dark_page_bg = cfg.get_first('fluent', 'global', 'dark_page_bg') || dark_page_bg;
-    dark_card_bg = cfg.get_first('fluent', 'global', 'dark_card_bg') || dark_card_bg;
-    dark_sidebar_bg = cfg.get_first('fluent', 'global', 'dark_sidebar_bg') || dark_sidebar_bg;
-    custom_select = cfg.get_first('fluent', 'global', 'custom_select') || custom_select;
-    view_transition = cfg.get_first('fluent', 'global', 'view_transition') || view_transition;
-    tab_animation = cfg.get_first('fluent', 'global', 'tab_animation') || tab_animation;
-    prefers_reduced_motion = cfg.get_first('fluent', 'global', 'prefers_reduced_motion') || prefers_reduced_motion;
-    loading_bar = cfg.get_first('fluent', 'global', 'loading_bar') || loading_bar;
-    sticky_action_bar = cfg.get_first('fluent', 'global', 'sticky_action_bar') || sticky_action_bar;
-    progressbar_text_position = cfg.get_first('fluent', 'global', 'progressbar_text_position') || progressbar_text_position;
-    menu_layout = cfg.get_first('fluent', 'global', 'menu_layout') || null;
-
-    bar_color = mode === 'dark' ? dark_primary : primary;
-    main_left_font_color = font_weight === 'normal' ? '#5f6368' : '#69758c';
-  }
-
   // Computed values
   let transition_duration = transition_map[transition_speed] || '150ms';
   let card_shadow_value = shadow_map[card_shadow] || shadow_map['small'];
   let brand_name = hostname;
   let page_title = striptags(hostname + (node && node.title ? ' - ' + _(node.title) : ''));
-%} {% if (ctx.authsession) { %}
+  let gz_stat = stat('/www/luci-static/fluent/css/fluent.css.gz');
+  let css_version = gz_stat ? (gz_stat.mtime + '-' + gz_stat.size) : '';
+  let show_loading_bar = !gz_stat && loading_bar == '1';
+  let root_sp = getuid() == 0 ? getspnam('root') : null;
+  let menu_cache_scope = ctx.authsession + ':' + (dispatcher.lang || '');
+%}
 <!DOCTYPE html>
 <html lang="{{ dispatcher.lang }}" dir="{{ direction.resolved }}">
 
@@ -162,19 +145,36 @@
   <meta name="theme-color" content="{{ bar_color }}">
   {% } %}
 
-  {% if (access('/www/luci-static/fluent/css/fluent.css.gz')) { %}
+  {% if (gz_stat) { %}
   <style id="fluent-compressed-css"></style>
   <script>
     (function () {
-      const style = document.getElementById('fluent-compressed-css');
-      if (!style || typeof DecompressionStream === 'undefined') return;
+      var style = document.getElementById('fluent-compressed-css');
+      if (!style) return;
+      var ver = '{{ css_version }}';
+      var cacheKey = 'fluent_css_' + ver;
+      try {
+        var cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+          style.textContent = cached;
+          return;
+        }
+      } catch (_) {}
 
-      fetch('{{ media }}/css/fluent.css.gz?v={# PKG_VERSION #}').then((response) => {
-        if (!response.ok || !response.body) throw new Error('Unable to load Fluent CSS');
-        return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text();
-      }).then((css) => {
+      fetch('{{ media }}/css/fluent.css.gz?v=' + encodeURIComponent(ver)).then(function (response) {
+        if (!response.ok) throw new Error('Unable to load Fluent CSS');
+        return response.arrayBuffer();
+      }).then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+          if (typeof DecompressionStream === 'undefined') throw new Error('DecompressionStream unavailable');
+          return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        }
+        return new TextDecoder().decode(bytes);
+      }).then(function (css) {
         style.textContent = css;
-      }).catch(() => {
+        try { sessionStorage.setItem(cacheKey, css); } catch (_) {}
+      }).catch(function () {
         style.remove();
       });
     })();
@@ -258,7 +258,7 @@
   </style>
   {% } %}
 
-  {% if (loading_bar == '1') { %}
+  {% if (show_loading_bar) { %}
   <style>
     .fluent-loading-bar {
       position: fixed;
@@ -340,7 +340,7 @@
   data-page="{{ entityencode(join('-', ctx.request_path), true) }}"
   data-theme-mode="{{ mode }}"
   data-menu-layout="{{ entityencode(menu_layout ? sprintf('%J', menu_layout) : '', true) }}"
-  data-menu-cache-scope="{{ entityencode(ctx.authsession, true) }}"
+  data-menu-cache-scope="{{ entityencode(menu_cache_scope, true) }}"
   data-tab-cache-path="{{ entityencode(sprintf('%J', ctx.request_path), true) }}"
   data-fluent-dir="{{ direction.resolved }}"
   data-theme-custom-select="{{ custom_select }}"
@@ -349,6 +349,7 @@
   data-prefers-reduced-motion="{{ prefers_reduced_motion }}"
   data-loading-bar="{{ loading_bar }}"
   data-sticky-action-bar="{{ sticky_action_bar }}"
+  data-uci-changes-preview="{{ uci_changes_preview }}"
   data-progressbar-text="{{ progressbar_text_position }}"
   data-sidebar-state="expanded">
   {% if (ctx.authsession) { %}
@@ -365,7 +366,7 @@
   </script>
   {% } %}
 
-  {% if (loading_bar == '1') { %}
+  {% if (show_loading_bar) { %}
   <div id="fluent-top-loading" class="fluent-loading-bar" aria-hidden="true">
     <div class="fluent-loading-bar-indicator"></div>
   </div>
@@ -381,21 +382,29 @@
         try {
           var cacheScope = document.body.getAttribute('data-menu-cache-scope');
           if (!cacheScope) return;
+          var currentLayout = document.body.getAttribute('data-menu-layout') || '';
+          var cachedLayout = sessionStorage.getItem('fluent_sidebar_layout_' + cacheScope);
+          if (cachedLayout !== null && cachedLayout !== currentLayout) return;
           var cached = sessionStorage.getItem('fluent_sidebar_html_' + cacheScope);
           if (cached) {
             var m = document.getElementById('mainmenu');
-            m.innerHTML = cached;
+            var navWrap = document.createElement('div');
+            navWrap.innerHTML = cached;
+            var cachedNav = navWrap.querySelector('ul.nav');
+            if (!cachedNav) return;
+            m.appendChild(cachedNav);
             m.style.display = '';
 
             var currentPath = location.pathname;
-            var links = m.querySelectorAll('a[href]');
+            var links = cachedNav.querySelectorAll('a[href]');
             var matched = null;
             var maxLen = -1;
 
             for (var i = 0; i < links.length; i++) {
               var href = links[i].getAttribute('href');
               if (href && href !== '#' && href.indexOf('javascript:') !== 0) {
-                if (currentPath === href || currentPath.indexOf(href) === 0) {
+                var isPrefix = currentPath === href || (href.charAt(href.length - 1) === '/' ? currentPath.indexOf(href) === 0 : currentPath.indexOf(href + '/') === 0);
+                if (isPrefix) {
                   if (href.length > maxLen) {
                     matched = links[i];
                     maxLen = href.length;
@@ -405,7 +414,7 @@
             }
 
             if (matched) {
-              var actives = m.querySelectorAll('.active');
+              var actives = cachedNav.querySelectorAll('.active');
               for (var j = 0; j < actives.length; j++) {
                 actives[j].classList.remove('active');
               }
@@ -452,7 +461,7 @@
       <div class="darkMask"></div>
       <div id="maincontent">
         <div class="container">
-          {% if (getuid() == 0 && getspnam('root') && getspnam('root').pwdp === '' && join('-', ctx.request_path) != 'admin-system-admin') { %}
+          {% if (root_sp && root_sp.pwdp === '' && join('-', ctx.request_path) != 'admin-system-admin') { %}
           <div class="alert-message error">
             <h4>{{ _('No password set!') }}</h4>
             <p>{{ _('There is no password set on this router. Please configure a root password to protect the web interface.') }}</p>
@@ -489,8 +498,4 @@
               } catch (_) {}
             })();
           </script>
-{% } else { %}
-{% include("themes/fluent/out_header_login"); %}
-{% include("themes/fluent/sysauth"); %}
-{% ctx._fluent_login_shown = true; %}
 {% } %}

@@ -1,5 +1,5 @@
 {%
-  let configured_direction_mode = cfg.get_first('fluent', 'global', 'direction_mode') || defaults.direction_mode;
+  let configured_direction_mode = (global_cfg && global_cfg.direction_mode) || (!global_cfg && cfg.get_first('fluent', 'global', 'direction_mode')) || defaults.direction_mode;
   let direction_mode = configured_direction_mode;
 
   if (direction_mode !== 'rtl' && direction_mode !== 'ltr' && direction_mode !== 'auto') {

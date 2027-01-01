@@ -4,7 +4,7 @@
 #}
 
 {%
-  import { access } from 'fs';
+  import { access, stat } from 'fs';
   import { cursor } from 'uci';
   import { srand } from 'math';
 
@@ -20,27 +20,34 @@
 
   srand(+substr(reverse(time() + ""), 0, 8));
 
-  let mode = defaults.mode;
-  let primary = defaults.primary;
-  let dark_primary = defaults.dark_primary;
-  let blur_radius = defaults.blur;
-  let blur_radius_dark = defaults.blur_dark;
-  let blur_opacity = defaults.transparency;
-  let blur_opacity_dark = defaults.transparency_dark;
-  let bar_color = primary;
-  let direction = {};
-  include('themes/fluent/direction', { cfg, defaults, direction });
-
+  let global_cfg = {};
   if (access('/etc/config/fluent')) {
-    primary = cfg.get_first('fluent', 'global', 'primary') || primary;
-    dark_primary = cfg.get_first('fluent', 'global', 'dark_primary') || dark_primary;
-    mode = cfg.get_first('fluent', 'global', 'mode') || mode;
-    blur_radius = cfg.get_first('fluent', 'global', 'blur') || blur_radius;
-    blur_radius_dark = cfg.get_first('fluent', 'global', 'blur_dark') || blur_radius_dark;
-    blur_opacity = cfg.get_first('fluent', 'global', 'transparency') || blur_opacity;
-    blur_opacity_dark = cfg.get_first('fluent', 'global', 'transparency_dark') || blur_opacity_dark;
-    bar_color = (mode === 'dark') ? dark_primary : primary;
+    cfg.foreach('fluent', 'global', (s) => {
+      global_cfg = s;
+      return false;
+    });
   }
+
+  let mode = global_cfg.mode || defaults.mode;
+  let primary = global_cfg.primary || defaults.primary;
+  let dark_primary = global_cfg.dark_primary || defaults.dark_primary;
+  let blur_radius = global_cfg.blur || defaults.blur;
+  let blur_radius_dark = global_cfg.blur_dark || defaults.blur_dark;
+  let blur_opacity = global_cfg.transparency || defaults.transparency;
+  let blur_opacity_dark = global_cfg.transparency_dark || defaults.transparency_dark;
+  let bar_color = (mode === 'dark') ? dark_primary : primary;
+  let direction = {};
+  include('themes/fluent/direction', { cfg, defaults, direction, global_cfg });
+
+  let gz_stat = stat('/www/luci-static/fluent/css/fluent.css.gz');
+  let css_version = gz_stat ? (gz_stat.mtime + '-' + gz_stat.size) : '';
+
+  ctx._fluent_login_ctx = {
+    hostname,
+    cfg,
+    defaults,
+    global_cfg
+  };
 %}
 <!DOCTYPE html>
 <html lang="{{ dispatcher.lang }}" dir="{{ direction.resolved }}">
@@ -93,19 +100,36 @@
 	<script type="text/javascript">document.documentElement.setAttribute('data-theme', 'light');</script>
 	{% } %}
 
-  {% if (access('/www/luci-static/fluent/css/fluent.css.gz')) { %}
+  {% if (gz_stat) { %}
   <style id="fluent-compressed-css"></style>
   <script>
     (function () {
-      const style = document.getElementById('fluent-compressed-css');
-      if (!style || typeof DecompressionStream === 'undefined') return;
+      var style = document.getElementById('fluent-compressed-css');
+      if (!style) return;
+      var ver = '{{ css_version }}';
+      var cacheKey = 'fluent_css_' + ver;
+      try {
+        var cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+          style.textContent = cached;
+          return;
+        }
+      } catch (_) {}
 
-      fetch('{{ media }}/css/fluent.css.gz?v={# PKG_VERSION #}').then((response) => {
-        if (!response.ok || !response.body) throw new Error('Unable to load Fluent CSS');
-        return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).text();
-      }).then((css) => {
+      fetch('{{ media }}/css/fluent.css.gz?v=' + encodeURIComponent(ver)).then(function (response) {
+        if (!response.ok) throw new Error('Unable to load Fluent CSS');
+        return response.arrayBuffer();
+      }).then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
+          if (typeof DecompressionStream === 'undefined') throw new Error('DecompressionStream unavailable');
+          return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+        }
+        return new TextDecoder().decode(bytes);
+      }).then(function (css) {
         style.textContent = css;
-      }).catch(() => {
+        try { sessionStorage.setItem(cacheKey, css); } catch (_) {}
+      }).catch(function () {
         style.remove();
       });
     })();
