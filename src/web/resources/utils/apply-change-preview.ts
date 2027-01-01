@@ -218,9 +218,24 @@ export function setupApplyChangePreview(): void {
   };
 
   let removeTimeout: ReturnType<typeof setTimeout> | null = null;
+  let applyObserver: MutationObserver | null = null;
+
+  const stopApplyObserver = (): void => {
+    if (applyObserver) {
+      applyObserver.disconnect();
+      applyObserver = null;
+    }
+  };
+
+  const startApplyObserver = (): void => {
+    if (applyObserver || typeof MutationObserver === "undefined") return;
+    applyObserver = new MutationObserver(renderActivePreview);
+    applyObserver.observe(document, { childList: true, subtree: true });
+  };
 
   changes.displayStatus = (type, content) => {
     if (type !== "notice spinning") {
+      stopApplyObserver();
       if (removeTimeout === null) {
         removeTimeout = setTimeout(() => {
           if (typeof document.querySelectorAll === "function") {
@@ -243,26 +258,27 @@ export function setupApplyChangePreview(): void {
     if (!type) {
       nextToken += 1;
       activeRequest = null;
+      stopApplyObserver();
       return;
     }
 
-    if (type === "notice spinning") renderActivePreview();
+    if (type === "notice spinning") {
+      if (activeRequest) startApplyObserver();
+      renderActivePreview();
+    }
   };
-
-  // Native LuCI may create #modal_overlay only when applying starts, or replace the spinner
-  // through an existing displayStatus reference. Observe the document so both cases render.
-  if (typeof MutationObserver !== "undefined") {
-    new MutationObserver(renderActivePreview).observe(document, { childList: true, subtree: true });
-  }
 
   changes.apply = (checked?: boolean): void => {
     const token = ++nextToken;
     activeRequest = null;
+    stopApplyObserver();
 
-    const configValue = L.uci.get_first("fluent", "global", "uci_changes_preview");
+    const domFlag = document.body?.getAttribute?.("data-uci-changes-preview");
+    const configValue = domFlag !== null && domFlag !== undefined ? domFlag : L.uci.get_first("fluent", "global", "uci_changes_preview");
     if (configValue === "1" || configValue === null || configValue === undefined) {
       const cachedEntries = changeEntries(changes.changes);
       activeRequest = { token, changes: cachedEntries.length ? cachedEntries : null, preview: null };
+      startApplyObserver();
       try {
         void L.uci.changes().then(
           (result) => {
@@ -275,11 +291,17 @@ export function setupApplyChangePreview(): void {
             renderActivePreview();
           },
           () => {
-            if (activeRequest?.token === token && activeRequest.changes === null) activeRequest = null;
+            if (activeRequest?.token === token && activeRequest.changes === null) {
+              activeRequest = null;
+              stopApplyObserver();
+            }
           },
         );
       } catch {
-        if (activeRequest?.token === token && activeRequest.changes === null) activeRequest = null;
+        if (activeRequest?.token === token && activeRequest.changes === null) {
+          activeRequest = null;
+          stopApplyObserver();
+        }
       }
     }
 

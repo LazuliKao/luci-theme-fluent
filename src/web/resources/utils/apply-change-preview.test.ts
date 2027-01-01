@@ -55,6 +55,7 @@ class FakeElement {
 
 class FakeDocument {
   activeModal: FakeElement | null = null;
+  body: { getAttribute: (name: string) => string | null } | null = null;
 
   createElement(tagName: string): HTMLElement {
     return new FakeElement(tagName) as unknown as HTMLElement;
@@ -65,7 +66,6 @@ class FakeDocument {
   }
 
   querySelector<T extends Element>(selector: string): T | null {
-    if (selector === "#modal_overlay") return this.exposeOverlay ? (this.overlay as unknown as T) : null;
     if (selector !== "#modal_overlay .modal.alert-message.notice.spinning") return null;
 
     const modal = this.activeModal;
@@ -328,6 +328,19 @@ test("the document observer injects after a late native spinner creation", async
     if (nativeMutationObserver === undefined) Reflect.deleteProperty(globalThis, "MutationObserver");
     else Object.assign(globalThis, { MutationObserver: nativeMutationObserver });
   }
+});
+
+test("body data-uci-changes-preview attribute overrides unloaded UCI state", () => {
+  const fixture = createFixture(true);
+  fixture.document.body = {
+    getAttribute: (name: string) => (name === "data-uci-changes-preview" ? "0" : null),
+  };
+  setupApplyChangePreview();
+
+  fixture.changeManager.apply(true);
+
+  assert.equal(fixture.changesRequests.length, 0);
+  assert.equal(preview(fixture), null);
 });
 
 test("all native UCI record forms render with their documented command syntax", async () => {
