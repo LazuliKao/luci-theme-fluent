@@ -51,70 +51,70 @@ $icon-size: 24px;
         content: url("data:image/svg+xml,#{$svg-dark}") !important;
     }
 }
-img[src="/luci-static/resources/icons/port_down.svg"] {
+img[src*="/icons/port_down.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/ethernet_plug_disconnected.svg",
         $icon-size,
         var(--fluent-text-secondary)
     );
 }
-img[src="/luci-static/resources/icons/port_up.svg"] {
+img[src*="/icons/port_up.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/ethernet_plug_connected.svg",
         $icon-size,
         var(--fluent-primary)
     );
 }
-img[src="/luci-static/resources/icons/ethernet.svg"] {
+img[src*="/icons/ethernet.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/ethernet_default.svg",
         $icon-size,
         var(--fluent-text-secondary)
     );
 }
-img[src="/luci-static/resources/icons/ethernet_disabled.svg"] {
+img[src*="/icons/ethernet_disabled.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/ethernet_disabled.svg",
         $icon-size,
         var(--fluent-text-secondary)
     );
 }
-img[src="/luci-static/resources/icons/bridge.svg"] {
+img[src*="/icons/bridge.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/bridge.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/bridge_disabled.svg"] {
+img[src*="/icons/bridge_disabled.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/bridge_disabled.svg",
         $icon-size,
         var(--fluent-text-secondary)
     );
 }
-img[src="/luci-static/resources/icons/tunnel.svg"] {
+img[src*="/icons/tunnel.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/tunnel.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/tunnel_disabled.svg"] {
+img[src*="/icons/tunnel_disabled.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/tunnel_disabled.svg",
         $icon-size,
         var(--fluent-text-secondary)
     );
 }
-img[src="/luci-static/resources/icons/vlan.svg"] {
+img[src*="/icons/vlan.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/vlan.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/vlan_disabled.svg"] {
+img[src*="/icons/vlan_disabled.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/vlan_disabled.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/alias.svg"] {
+img[src*="/icons/alias.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/alias.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/alias_disabled.svg"] {
+img[src*="/icons/alias_disabled.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/alias_disabled.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/switch.svg"] {
+img[src*="/icons/switch.svg"] {
     @include fluent-mask-icon-by-path("../assets/icons/override/switch.svg", $icon-size, var(--fluent-text-secondary));
 }
-img[src="/luci-static/resources/icons/switch_disabled.svg"] {
+img[src*="/icons/switch_disabled.svg"] {
     @include fluent-mask-icon-by-path(
         "../assets/icons/override/switch_disabled.svg",
         $icon-size,
@@ -122,30 +122,30 @@ img[src="/luci-static/resources/icons/switch_disabled.svg"] {
     );
 }
 
-img[src="/luci-static/resources/icons/signal-000-000.svg"] {
+img[src*="/icons/signal-000-000.svg"] {
     @include cell-signal-icon($cell-1-path);
 }
-img[src="/luci-static/resources/icons/signal-000-025.svg"] {
+img[src*="/icons/signal-000-025.svg"] {
     @include cell-signal-icon($cell-2-path);
 }
-img[src="/luci-static/resources/icons/signal-025-050.svg"] {
+img[src*="/icons/signal-025-050.svg"] {
     @include cell-signal-icon($cell-3-path);
 }
-img[src="/luci-static/resources/icons/signal-050-075.svg"] {
+img[src*="/icons/signal-050-075.svg"] {
     @include cell-signal-icon($cell-4-path);
 }
-img[src="/luci-static/resources/icons/signal-075-100.svg"] {
+img[src*="/icons/signal-075-100.svg"] {
     @include cell-signal-icon($cell-5-path);
 }
-img[src="/luci-static/resources/icons/signal-none.svg"] {
+img[src*="/icons/signal-none.svg"] {
     @include fluent-mask-icon-by-name("fluent:cellular-warning-20-filled", $icon-size, var(--fluent-text-secondary));
     @include set-mask-content();
 }
-img[src="/luci-static/resources/icons/wifi.svg"] {
+img[src*="/icons/wifi.svg"] {
     @include fluent-mask-icon-by-name("fluent:wifi-1-20-filled", $icon-size, var(--fluent-text-secondary));
     @include set-mask-content();
 }
-img[src="/luci-static/resources/icons/wifi_disabled.svg"] {
+img[src*="/icons/wifi_disabled.svg"] {
     @include fluent-mask-icon-by-name("fluent:wifi-off-20-filled", $icon-size, var(--fluent-text-secondary));
     @include set-mask-content();
 }
