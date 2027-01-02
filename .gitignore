@@ -153,3 +153,6 @@ src/scss/_fluent-icons.scss
 /package/luci-theme-fluent-lite/htdocs/luci-static/resources/view/fluent-config.js
 /package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.js
 /package/luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.css
+/package/luci-theme-fluent/root/usr/share/ucode/luci/theme/fluent-common.uc
+/package/luci-theme-fluent/root/usr/share/ucode/luci/theme/fluent.uc
+/package/luci-theme-fluent-lite/root/usr/share/ucode/luci/theme/fluent.uc

@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'src'
+  - 'backend'
 
 onlyBuiltDependencies:
   - '@parcel/watcher'

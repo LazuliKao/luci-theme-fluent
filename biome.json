@@ -4,6 +4,7 @@
     "includes": [
       "**/*",
       "!src/scss/**/*",
+      "!backend/src/**/*",
       "!package/luci-theme-fluent/htdocs/luci-static/resources/view/fluent-config.js",
       "!package/luci-theme-fluent/htdocs/luci-static/resources/menu-fluent.js",
       "!package/luci-theme-fluent/htdocs/luci-static/fluent/css/fluent.css",

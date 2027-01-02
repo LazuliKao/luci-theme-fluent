@@ -1,0 +1,13 @@
+{
+  "name": "luci-theme-fluent-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsx build.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "ucode-types": "github:LazuliKao/ucode-types#14df70cf1dfde817f33870f27a72c5ccb14ddc90"
+  }
+}
