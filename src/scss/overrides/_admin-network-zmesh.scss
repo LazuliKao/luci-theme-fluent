@@ -1,0 +1,89 @@
+// ============================================================
+// ZMESH OVERRIDE — Minimal Token Bridging, Switch & Modal Fixes
+// Targets all luci-app-zmesh routes under admin/network/zmesh/*
+// ============================================================
+@use "overrides-utils" as *;
+@use "../components/checkboxes";
+
+// :root[data-theme] bumps specificity above zmesh.css's :root[data-darkmode="true"] .zmesh-root (0,3,0)
+// without duplicating the variable block for light and dark modes.
+:root[data-theme] body[data-page^="admin-network-zmesh"] :is(.zmesh-root, .zmesh-modal) {
+  --zmesh-surface: var(--fluent-card-bg);
+  --zmesh-surface-alt: var(--fluent-bg);
+  --zmesh-border: var(--fluent-card-border);
+  --zmesh-border-strong: var(--fluent-border);
+  --zmesh-text: var(--fluent-text);
+  --zmesh-muted: var(--fluent-text-secondary);
+  --zmesh-accent: var(--fluent-primary);
+  --zmesh-accent-soft: var(--fluent-primary-light);
+  --zmesh-ok: var(--fluent-success);
+  --zmesh-ok-soft: var(--fluent-success-light);
+  --zmesh-warn: var(--fluent-warning);
+  --zmesh-warn-soft: var(--fluent-warning-light);
+  --zmesh-err: var(--fluent-error);
+  --zmesh-err-soft: var(--fluent-error-light);
+  --zmesh-purple: var(--fluent-purple);
+  --zmesh-purple-soft: var(--fluent-purple-light);
+  --zmesh-radius: var(--fluent-card-radius);
+  --zmesh-radius-sm: var(--fluent-radius-md);
+
+  .zmesh-card {
+    box-shadow: var(--fluent-card-shadow);
+  }
+
+  .zmesh-btn-primary {
+    background: var(--fluent-btn-primary-bg);
+    color: var(--fluent-text-on-primary);
+    border-color: var(--fluent-btn-primary-bg);
+
+    &:hover:not([disabled]) {
+      background: var(--fluent-btn-primary-bg-hover);
+      color: var(--fluent-text-on-primary);
+      border-color: var(--fluent-btn-primary-bg-hover);
+    }
+  }
+
+  // Keep custom select dropdowns aligned with zmesh's form grid and compact tables.
+  .zmesh-row > .fluent-custom-select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .zmesh-select-sm + .fluent-custom-select {
+    height: 30px;
+    min-height: 30px;
+    min-width: 96px;
+    font-size: var(--fluent-font-size-sm);
+  }
+}
+
+body[data-page^="admin-network-zmesh"] :is(.zmesh-root, .zmesh-modal) {
+  // Share the existing Fluent 40x20 switch rules without duplicating CSS declarations.
+  // Tables and .zmesh-day pills inherit the global square checkbox at zmesh's 16px size.
+  // Kept outside :root[data-theme] so @include rtl emits valid html[dir="rtl"] body[...] selectors.
+  :is(
+    .zmesh-row > input[type="checkbox"],
+    .zmesh-row > label > input[type="checkbox"],
+    .cbi-checkbox:not(td *):not(th *) > input[type="checkbox"]
+  ) {
+    @extend %fluent-switch-checkbox;
+  }
+}
+
+@include plugin-dialog-prefix("admin-network-zmesh") {
+  // zmesh places buttons in [cancel, save] DOM order and expects right-aligned row layout.
+  .zmesh-modal .button-row {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+
+  // Preserve internal flex-scroll layout for zmesh modals that pin their own footer.
+  .modal:is(.zmesh-node-detail-modal, .zmesh-fp-picker-modal, .zmesh-fp-editor-modal) > .modal-content-wrap {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-height: 0;
+    padding-bottom: 0;
+  }
+}

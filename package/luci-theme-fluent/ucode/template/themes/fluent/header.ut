@@ -331,6 +331,7 @@
       }
 
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-darkmode', isDark ? 'true' : 'false');
     })();
   </script>
 </head>

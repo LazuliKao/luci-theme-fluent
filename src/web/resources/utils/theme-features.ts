@@ -107,6 +107,11 @@ export function setupThemeFeatures() {
     return "dark";
   }
 
+  function applyDocumentTheme(activeTheme: string): void {
+    document.documentElement.setAttribute("data-theme", activeTheme);
+    document.documentElement.setAttribute("data-darkmode", activeTheme === "dark" ? "true" : "false");
+  }
+
   /**
    * Visually indicates the effective theme based on current mode.
    * data-active-theme controls which icon is shown (sun/moon).
@@ -114,7 +119,7 @@ export function setupThemeFeatures() {
    */
   function updateToggleState(activeTheme: string, modeType: string): void {
     if (!toggle) return;
-    document.documentElement.setAttribute("data-theme", activeTheme);
+    applyDocumentTheme(activeTheme);
     toggle.setAttribute("data-active-theme", activeTheme);
     toggle.setAttribute("data-mode", modeType);
   }
@@ -163,7 +168,7 @@ export function setupThemeFeatures() {
       const currentMode = body.getAttribute("data-theme-mode") || mode;
       if (currentMode !== "auto") return;
       const targetTheme = e.matches ? "dark" : "light";
-      document.documentElement.setAttribute("data-theme", targetTheme);
+      applyDocumentTheme(targetTheme);
       toggle.setAttribute("data-active-theme", targetTheme);
     });
   }
@@ -417,7 +422,12 @@ export function setupThemeFeatures() {
         const lastChild = layoutChildren[layoutChildren.length - 1];
         if (!headers.includes(lastChild)) {
           const isFooterClass = lastChild.classList.contains("button-row") || lastChild.classList.contains("modal-footer") || lastChild.classList.contains("right");
-          const hasButtons = lastChild.querySelector('button, .btn, .cbi-button, input[type="button"], input[type="submit"]') !== null;
+          const isContentContainer =
+            lastChild.classList.contains("cbi-map") ||
+            lastChild.classList.contains("cbi-section") ||
+            lastChild.querySelector('.cbi-map, .cbi-section, form, table, .button-row, .modal-footer, input:not([type="button"]):not([type="submit"]):not([type="checkbox"]), select, textarea') !==
+              null;
+          const hasButtons = !isContentContainer && lastChild.querySelector('button, .btn, .cbi-button, input[type="button"], input[type="submit"]') !== null;
 
           if (isFooterClass || hasButtons) {
             footerStartElement = lastChild;

@@ -89,15 +89,16 @@
 		(function() {
 			let isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 			document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+			document.documentElement.setAttribute('data-darkmode', isDark ? 'true' : 'false');
 			document.querySelector("meta[name=theme-color]")?.setAttribute('content', isDark ? '#444950' : '{{ bar_color }}');
 		})();
 	</script>
 	{% } else if (mode === 'dark') { %}
 	<meta name="theme-color" content="#444950">
-	<script type="text/javascript">document.documentElement.setAttribute('data-theme', 'dark');</script>
+	<script type="text/javascript">document.documentElement.setAttribute('data-theme', 'dark');document.documentElement.setAttribute('data-darkmode', 'true');</script>
 	{% } else if (mode === 'light') { %}
 	<meta name="theme-color" content="{{ bar_color }}">
-	<script type="text/javascript">document.documentElement.setAttribute('data-theme', 'light');</script>
+	<script type="text/javascript">document.documentElement.setAttribute('data-theme', 'light');document.documentElement.setAttribute('data-darkmode', 'false');</script>
 	{% } %}
 
   {% if (gz_stat) { %}

@@ -17,6 +17,7 @@ export function setupThemeFeatures(): void {
   const updateToggle = (mode: string): void => {
     const theme = getTheme(mode);
     document.documentElement.setAttribute("data-theme", theme);
+    document.documentElement.setAttribute("data-darkmode", theme === "dark" ? "true" : "false");
     toggle.setAttribute("data-active-theme", theme);
     toggle.setAttribute("data-mode", mode);
   };

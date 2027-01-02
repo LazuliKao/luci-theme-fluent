@@ -29,3 +29,9 @@ $override-dialog-root: "#modal_overlay";
     @content;
   }
 }
+
+@mixin plugin-dialog-prefix($prefix) {
+  body[data-page^="#{$prefix}"] > #{$override-dialog-root} {
+    @content;
+  }
+}
