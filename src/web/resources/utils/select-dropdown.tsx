@@ -297,6 +297,8 @@ function updateDropdownPosition(customDropdown: HTMLElement, selectEl: HTMLSelec
   customDropdown.style.setProperty("--fluent-dropdown-max-height", `${dropdownHeight}px`);
 }
 
+const openDropdownOwners = new WeakMap<HTMLElement, Element>();
+
 function closeCustomDropdown(customDropdown: HTMLElement) {
   customDropdown.removeAttribute("open");
   customDropdown.setAttribute("aria-expanded", "false");
@@ -306,6 +308,8 @@ function closeCustomDropdown(customDropdown: HTMLElement) {
   customDropdown.style.removeProperty("--fluent-dropdown-top");
   customDropdown.style.removeProperty("--fluent-dropdown-width");
   customDropdown.style.removeProperty("--fluent-dropdown-max-height");
+  openDropdownOwners.get(customDropdown)?.classList.remove("cbi-dropdown-open");
+  openDropdownOwners.delete(customDropdown);
   customDropdown.closest(".cbi-value-field, .cbi-value")?.classList.remove("cbi-dropdown-open");
   syncOpenDropdownCount();
 }
@@ -547,8 +551,9 @@ function transformSelect(selectEl: HTMLSelectElement) {
     const targetLi = (e.target as HTMLElement).closest('[role="option"]');
     if (targetLi && listbox.contains(targetLi)) {
       const option = Array.from(items).find(([, item]) => item === targetLi)?.[0];
-      if (option && usable(option)) selectOption(option);
+      // Close before dispatching change so synchronous DOM replacement cannot leave cbi-dropdown-open stuck.
       closeCustomDropdown(customDropdown);
+      if (option && usable(option)) selectOption(option);
       e.stopPropagation();
       return;
     }
@@ -573,7 +578,11 @@ function transformSelect(selectEl: HTMLSelectElement) {
       updateDropdownPosition(customDropdown, selectEl);
       customDropdown.setAttribute("open", "");
       customDropdown.setAttribute("aria-expanded", "true");
-      customDropdown.closest(".cbi-value-field, .cbi-value")?.classList.add("cbi-dropdown-open");
+      const owner = customDropdown.closest(".cbi-value-field, .cbi-value");
+      if (owner) {
+        owner.classList.add("cbi-dropdown-open");
+        openDropdownOwners.set(customDropdown, owner);
+      }
       syncOpenDropdownCount();
       setActive(usable(selectEl.options[selectEl.selectedIndex]) ? selectEl.options[selectEl.selectedIndex] : available()[0] || null);
     }
@@ -596,8 +605,9 @@ function transformSelect(selectEl: HTMLSelectElement) {
           customDropdown.click();
         } else {
           if (active) {
-            selectOption(active);
+            const option = active;
             closeCustomDropdown(customDropdown);
+            selectOption(option);
           }
         }
         break;
