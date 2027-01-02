@@ -34,7 +34,6 @@ const requiredFiles: string[] = [
   liteCss,
   "luci-theme-fluent-lite/htdocs/luci-static/resources/menu-fluent.js",
   "luci-theme-fluent-lite/htdocs/luci-static/resources/view/fluent-config.js",
-  "luci-theme-fluent-lite/root/usr/share/rpcd/ucode/luci.fluent",
   "luci-theme-fluent-lite/root/usr/share/ucode/luci/theme/fluent.uc",
   "luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.js",
   "luci-mod-fluentdashboard/htdocs/luci-static/resources/view/fluentdashboard/index.css",

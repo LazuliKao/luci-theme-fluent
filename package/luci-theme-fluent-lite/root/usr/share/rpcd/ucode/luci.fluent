@@ -1,5 +1,0 @@
-import { methods } from 'luci.theme.fluent';
-
-return {
-	'luci.fluent': methods
-};
