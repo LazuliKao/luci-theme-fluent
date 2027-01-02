@@ -10,114 +10,7 @@ $checkmark-svg-white: url("../assets/checkmark-white.svg");
 $checkmark-svg-disabled: url("../assets/checkmark-disabled.svg");
 
 // ============================================================
-// REUSABLE MIXINS
-// ============================================================
-
-/// FluentUI 2 Square Checkbox (default for bare checkboxes & tables)
-/// Uses a centered SVG checkmark without ::before so third-party plugins
-/// resizing checkboxes (e.g., to 16x16) never produce detached switch thumbs.
-@mixin fluent-square-checkbox($size: 20px, $force-size: false) {
-  appearance: none !important;
-  -moz-appearance: none !important;
-  position: relative !important;
-  @if $force-size {
-    width: $size !important;
-    height: $size !important;
-    min-width: $size !important;
-    min-height: $size !important;
-    max-width: $size !important;
-    max-height: $size !important;
-  } @else {
-    width: $size;
-    height: $size;
-    min-width: $size;
-    min-height: $size;
-  }
-  border-radius: var(--fluent-radius-md) !important;
-  border: 1px solid var(--fluent-checkbox-border) !important;
-  border-width: 1px !important;
-  border-style: solid !important;
-  background-color: var(--fluent-checkbox-bg) !important;
-  background-image: none !important;
-  background-size: auto !important;
-  background-repeat: no-repeat !important;
-  background-position: center !important;
-  cursor: pointer !important;
-  transition:
-    background-color 0.1s cubic-bezier(0.33, 0, 0.67, 1),
-    border-color 0.1s cubic-bezier(0.33, 0, 0.67, 1) !important;
-  outline: none !important;
-  vertical-align: middle !important;
-  flex-shrink: 0 !important;
-  padding: 0 !important;
-  box-sizing: border-box !important;
-
-  // Hide switch thumb - checkboxes don't have one
-  &::before {
-    content: none !important;
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
-    transform: none !important;
-  }
-
-  // Checked: show checkmark SVG
-  &:checked {
-    background-color: var(--fluent-primary) !important;
-    border-color: var(--fluent-primary) !important;
-    background-image: $checkmark-svg-white !important;
-    background-size: 12px 12px !important;
-    background-repeat: no-repeat !important;
-    background-position: center !important;
-
-    &::before {
-      content: none !important;
-      display: none !important;
-      width: 0 !important;
-      height: 0 !important;
-      transform: none !important;
-    }
-  }
-
-  // Hover state
-  &:hover:not(:disabled) {
-    background-color: var(--fluent-bg-hover) !important;
-    border-color: var(--fluent-checkbox-hover-border) !important;
-    background-image: none !important;
-
-    &:checked {
-      background-color: var(--fluent-primary-hover) !important;
-      border-color: var(--fluent-primary-hover) !important;
-      background-image: $checkmark-svg-white !important;
-    }
-  }
-
-  // Focus state (FluentUI: 2px outline)
-  &:focus,
-  &:focus-visible {
-    outline: 2px solid var(--fluent-focus-color) !important;
-    outline-offset: 2px !important;
-    outline-style: solid !important;
-  }
-
-  // Disabled state
-  &:disabled {
-    background-color: var(--fluent-input-bg-disabled) !important;
-    border-color: var(--fluent-border-hover) !important;
-    opacity: 0.6 !important;
-    cursor: not-allowed !important;
-    background-image: none !important;
-
-    &:checked {
-      background-color: var(--fluent-border-hover) !important;
-      border-color: var(--fluent-border-hover) !important;
-      background-image: $checkmark-svg-disabled !important;
-    }
-  }
-}
-
-// ============================================================
-// FLUENT UI SWITCH (placeholder shared by explicit toggle contexts)
+// FLUENT UI SWITCH (default for checkboxes outside tables)
 // Width: 40px, Height: 20px, Thumb: 12px
 // ============================================================
 %fluent-switch-checkbox {
@@ -263,22 +156,9 @@ $checkmark-svg-disabled: url("../assets/checkmark-disabled.svg");
 }
 
 // ============================================================
-// DEFAULT CHECKBOX (FluentUI 2 Square Checkbox)
-// Keeps bare checkboxes safe from third-party size overrides
+// DEFAULT CHECKBOX (FluentUI 2 Toggle Switch)
 // ============================================================
 input[type="checkbox"] {
-  @include fluent-square-checkbox(20px, false);
-  margin: 0;
-}
-
-// ============================================================
-// FLUENT UI SWITCH (explicit toggle contexts only)
-// Standard LuCI CBI flags & Fluent theme switch controls
-// ============================================================
-:is(div, span, label).cbi-checkbox > input[type="checkbox"],
-.cbi-value[data-widget="CBI.FlagValue"] input[type="checkbox"],
-.fluent-menu-editor input[type="checkbox"],
-.fluent-dashboard__checkbox-row:not(.fluent-dashboard__multiselect *) > input[type="checkbox"] {
   @extend %fluent-switch-checkbox;
 }
 
@@ -290,12 +170,82 @@ input[type="checkbox"] {
 $table-checkbox-contexts: (".table", ".cbi-section-table", ".cbi-dropdown", "td", "th", ".tr .td", ".tr .th");
 
 @each $context in $table-checkbox-contexts {
-  #{$context} input[type="checkbox"],
-  #{$context} :is(div, span, label).cbi-checkbox > input[type="checkbox"] {
-    @include fluent-square-checkbox(20px, true);
+  #{$context} input[type="checkbox"] {
+    // Reset to square checkbox style (20x20px, radius 4px)
+    width: 20px !important;
+    height: 20px !important;
+    min-width: 20px !important;
+    min-height: 20px !important;
+    max-width: 20px !important;
+    max-height: 20px !important;
+    border-radius: var(--fluent-radius-md) !important;
+    border: 1px solid var(--fluent-checkbox-border) !important;
+    border-width: 1px !important;
+    border-style: solid !important;
+    background-color: var(--fluent-checkbox-bg) !important;
+    background-image: none !important;
+    background-size: auto !important;
+    background-repeat: no-repeat !important;
+    background-position: center !important;
     margin: 0 auto !important;
     margin-inline-end: 3px !important;
     margin-bottom: 0 !important;
+    vertical-align: middle !important;
+    box-sizing: border-box !important;
+
+    // Hide switch thumb - checkboxes don't have one
+    &::before {
+      content: none !important;
+      display: none !important;
+      width: 0 !important;
+      height: 0 !important;
+    }
+
+    // Checked: show checkmark SVG
+    &:checked {
+      background-color: var(--fluent-primary) !important;
+      border-color: var(--fluent-primary) !important;
+      background-image: $checkmark-svg-white !important;
+      background-size: 12px 12px !important;
+      background-repeat: no-repeat !important;
+      background-position: center !important;
+
+      &::before {
+        content: none !important;
+        display: none !important;
+        transform: none !important;
+        width: 0 !important;
+        height: 0 !important;
+      }
+    }
+
+    // Hover state
+    &:hover:not(:disabled) {
+      background-color: var(--fluent-bg-hover) !important;
+      border-color: var(--fluent-checkbox-hover-border) !important;
+      background-image: none !important;
+
+      &:checked {
+        background-color: var(--fluent-primary-hover) !important;
+        border-color: var(--fluent-primary-hover) !important;
+        background-image: $checkmark-svg-white !important;
+      }
+    }
+
+    // Disabled state
+    &:disabled {
+      background-color: var(--fluent-input-bg-disabled) !important;
+      border-color: var(--fluent-border-hover) !important;
+      opacity: 0.6 !important;
+      cursor: not-allowed !important;
+      background-image: none !important;
+
+      &:checked {
+        background-color: var(--fluent-border-hover) !important;
+        border-color: var(--fluent-border-hover) !important;
+        background-image: $checkmark-svg-disabled !important;
+      }
+    }
   }
 }
 

@@ -60,13 +60,10 @@
 
 body[data-page^="admin-network-zmesh"] :is(.zmesh-root, .zmesh-modal) {
   // Share the existing Fluent 40x20 switch rules without duplicating CSS declarations.
-  // Tables and .zmesh-day pills inherit the global square checkbox at zmesh's 16px size.
+  // Covers nested form checkboxes (e.g. "Show passphrase") above zmesh.css's 16px !important rule.
+  // Tables and .zmesh-day pills inherit Fluent's square checkbox at zmesh's 16px size.
   // Kept outside :root[data-theme] so @include rtl emits valid html[dir="rtl"] body[...] selectors.
-  :is(
-    .zmesh-row > input[type="checkbox"],
-    .zmesh-row > label > input[type="checkbox"],
-    .cbi-checkbox:not(td *):not(th *) > input[type="checkbox"]
-  ) {
+  input[type="checkbox"]:not(td *):not(th *) {
     @extend %fluent-switch-checkbox;
   }
 }
