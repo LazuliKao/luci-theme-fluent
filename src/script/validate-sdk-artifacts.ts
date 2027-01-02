@@ -1,19 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateMetadata } from "./generate-package.mjs";
+import { validateMetadata } from "./generate-package.ts";
 
-const targets = { "24.10.7": "ipk", "25.12.4": "apk" };
-const required = {
+export interface ValidateSdkArtifactsOptions {
+  inputDir: string;
+  version: string;
+  sourceCommit: string;
+}
+
+const targets: Record<string, string> = { "24.10.7": "ipk", "25.12.4": "apk" };
+const required: Record<string, RegExp[]> = {
   full: [/^luci-theme-fluent(?:_|-(?=\d))/, /^luci-mod-fluentdashboard(?:_|-(?=\d))/, /^luci-i18n-fluent-zh-cn(?:_|-(?=\d))/, /^luci-i18n-fluentdashboard-zh-cn(?:_|-(?=\d))/],
   lite: [/^luci-theme-fluent-lite(?:_|-(?=\d))/],
 };
 
-export function validateSdkArtifacts({ inputDir, version, sourceCommit }) {
+export function validateSdkArtifacts({ inputDir, version, sourceCommit }: ValidateSdkArtifactsOptions): string[] {
   validateMetadata(version, sourceCommit);
   const escapedVersion = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const files = [];
-  const seen = new Set();
+  const files: string[] = [];
+  const seen = new Set<string>();
   for (const [target, extension] of Object.entries(targets)) {
     for (const [variant, patterns] of Object.entries(required)) {
       const directory = path.join(inputDir, `packages-openwrt-${target}-${variant}`);
@@ -40,6 +46,6 @@ export function validateSdkArtifacts({ inputDir, version, sourceCommit }) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (process.argv.length !== 5) throw new Error("Usage: node src/script/validate-sdk-artifacts.mjs INPUT_DIR VERSION SOURCE_COMMIT");
+  if (process.argv.length !== 5) throw new Error("Usage: node src/script/validate-sdk-artifacts.ts INPUT_DIR VERSION SOURCE_COMMIT");
   validateSdkArtifacts({ inputDir: path.resolve(process.argv[2]), version: process.argv[3], sourceCommit: process.argv[4] });
 }

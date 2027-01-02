@@ -9,9 +9,10 @@
     "build:js": "cd src && pnpm exec rsbuild build --environment js --env-mode full",
     "build:js:lite": "cd src && pnpm exec rsbuild build --environment js --env-mode lite",
     "build:dashboard": "cd src && pnpm exec rsbuild build -c rsbuild.dashboard.config.ts",
-    "build": "cd src && pnpm run build",
-    "build:lite": "cd src && pnpm run build:lite",
-    "package:generate": "node src/script/generate-package.mjs",
+    "build": "cd src && pnpm run build && cd ../backend && pnpm run build",
+    "build:lite": "cd src && pnpm run build:lite && cd ../backend && pnpm run build",
+    "build:backend": "cd backend && pnpm run build",
+    "package:generate": "tsx src/script/generate-package.ts",
     "watch:css": "cd src && pnpm exec rsbuild build --environment css --env-mode full --watch",
     "watch:js": "cd src && pnpm exec rsbuild build --environment js --env-mode full --watch",
     "watch:dashboard": "cd src && pnpm exec rsbuild build -c rsbuild.dashboard.config.ts --watch",
@@ -36,7 +37,8 @@
     "screenshot:showcase": "tsx src/script/screenshot/generate-showcase.ts",
     "screenshot:run:zh-Hans": "tsx src/script/screenshot/run.ts -- --lang=zh-Hans",
     "screenshot:showcase:zh-Hans": "tsx src/script/screenshot/generate-showcase.ts -- --lang=zh-Hans",
-    "typecheck": "cd src && pnpm exec tsc -p tsconfig.json --noEmit",
+    "typecheck": "cd src && pnpm exec tsc -p tsconfig.json --noEmit && cd ../backend && pnpm run typecheck",
+    "typecheck:backend": "cd backend && pnpm run typecheck",
     "prepare": "husky"
   },
   "lint-staged": {

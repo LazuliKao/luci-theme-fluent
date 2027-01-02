@@ -91,8 +91,8 @@ luci-theme-fluent/
 │   │           ├── shared.ts             # Color picker widget, transparency steps
 │   │           └── tabs/                 # {general, colors, animation, login}.ts — each registers section.taboption()
 │   ├── script/
-│   │   ├── generate-package.mjs   # Complete three-package snapshot, generated versions and manifest
-│   │   ├── validate-sdk-artifacts.mjs # Validate the complete SDK matrix before publication
+│   │   ├── generate-package.ts    # Complete three-package snapshot, generated versions and manifest
+│   │   ├── validate-sdk-artifacts.ts # Validate the complete SDK matrix before publication
 │   │   ├── extract-ucode.ts       # Bridge: scans package-local .ut files for `_('...')`, filters LuCI core strings, generates extra-strings.js
 │   │   ├── generate-icons.ts      # Generates favicon-32.png + icon-192.png from package-local fluent.svg
 │   │   ├── fluent-icons.json      # Iconify mapping: SCSS var name → @iconify-json/fluent icon name

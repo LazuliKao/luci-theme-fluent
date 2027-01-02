@@ -158,6 +158,10 @@ jobs:
         with:
           pattern: packages-openwrt-*
           path: artifacts
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - name: Validate SDK artifacts and publish package snapshot
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
@@ -165,7 +169,7 @@ jobs:
         run: |
           mkdir -p dist/package
           tar -xzf "$RUNNER_TEMP/source/package-source.tar.gz" -C dist/package
-          node src/script/validate-sdk-artifacts.mjs artifacts "$VERSION" "$SOURCE_COMMIT"
+          node src/script/validate-sdk-artifacts.ts artifacts "$VERSION" "$SOURCE_COMMIT"
           bash .github/workflows/publish-package.sh dist/package "$VERSION"
 
   nightly:
@@ -188,12 +192,16 @@ jobs:
         with:
           path: artifacts/jobs
           pattern: packages-openwrt-*
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - name: Validate and collect packages
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           SOURCE_COMMIT: ${{ needs.prepare.outputs.commit }}
         run: |
-          node src/script/validate-sdk-artifacts.mjs artifacts/jobs "$VERSION" "$SOURCE_COMMIT"
+          node src/script/validate-sdk-artifacts.ts artifacts/jobs "$VERSION" "$SOURCE_COMMIT"
           mkdir -p packages
           cp artifacts/jobs/packages-openwrt-*/* packages/
       - name: Generate Release Notes

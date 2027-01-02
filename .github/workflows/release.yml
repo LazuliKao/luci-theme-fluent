@@ -141,9 +141,13 @@ jobs:
         with:
           name: release-source-package
           path: artifacts/release
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24
       - name: Validate and collect packages
         run: |
-          node src/script/validate-sdk-artifacts.mjs artifacts/jobs "$VERSION" "$SOURCE_COMMIT"
+          node src/script/validate-sdk-artifacts.ts artifacts/jobs "$VERSION" "$SOURCE_COMMIT"
           cp artifacts/jobs/packages-openwrt-*/* artifacts/release/
           ls -lh artifacts/release/
       - name: Generate Release Notes
