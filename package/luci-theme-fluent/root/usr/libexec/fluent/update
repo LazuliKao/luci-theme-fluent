@@ -88,7 +88,7 @@ case "$1" in
 				https://ghfast.top/https://github.com/LazuliKao/luci-theme-fluent/releases/download/?*) ;;
 				*) error 'Package URL is not from an allowed Fluent release source' ;;
 			esac
-			case "$url" in *[[:space:]]*|*../*|*/..*) error 'Invalid package URL' ;; esac
+			case "$url" in *[[:space:]]*|*..*) error 'Invalid package URL' ;; esac
 			case "$hash" in ''|*[!a-fA-F0-9]*) error 'Invalid SHA-256 digest' ;; esac
 			[ "${#hash}" -eq 64 ] || error 'Missing SHA-256 digest'
 			printf '%s\t%s\n' "$hash" "$url" >> "$job/packages" || error 'Unable to write package manifest'
